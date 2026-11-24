@@ -8,9 +8,16 @@ Connect customer accounts and per-vehicle subscriptions to RFID access decisions
 
 [Architecture](docs/architecture.md) · [Case study](docs/case-study.md) · [Current delivery status](docs/current-status.md)
 
-![Subscription, access-decision and local-control system diagram](assets/01-subscription-to-access-decision.png)
+## Why an allowed tag read can still leave the equipment idle
 
-*Public system diagram. The [case study](docs/case-study.md) retains the interface and migration views.*
+The runnable reference model follows one synthetic tag read through two separate decisions:
+
+| Step | Result for `demo-decision-001` |
+| --- | --- |
+| [Access decision](examples/decisions.json) | Allow, active subscription, program 2 |
+| [Output intent](examples/output-intents.json) | Suppressed in dry-run mode, `actuation_permitted=false` |
+
+Access eligibility and permission to actuate are separate checks. The [local command](#implementation) reproduces that result without connected equipment. The [system diagram](assets/01-subscription-to-access-decision.png) shows where each check sits.
 
 ## How it works
 

@@ -254,15 +254,31 @@ for (const claim of claimMatrix.claims) {
   }
 }
 
+// A successful replay cannot independently verify delivery or the historical field tests.
+const claimStatuses = new Map(claimMatrix.claims.map(({ id, status }) => [id, status]));
+assert.equal(claimStatuses.get("RFID-009"), "owner_confirmed", "Delivery requires owner confirmation");
+assert.equal(claimStatuses.get("RFID-010"), "excluded", "Commercial claims must stay excluded");
+assert.equal(claimStatuses.get("RFID-011"), "demonstrated", "Keep the SQLite site test separate from the replay");
+assert.equal(claimStatuses.get("RFID-012"), "demonstrated", "Keep the PLC field test separate from the replay");
+
 const markdownFiles = ["README.md", ...(await listFilesRecursively("docs")).filter((file) => file.endsWith(".md"))];
 const markdownContent = new Map(await Promise.all(markdownFiles.map(async (relativePath) => [relativePath, await readUtf8(relativePath)])));
+
+// GitHub section IDs for the plain headings used in this repository.
+const sections = new Map();
+for (const [relativePath, content] of markdownContent) {
+  const headings = content.matchAll(/^#{1,6}[ \t]+(.+)$/gm);
+  const ids = Array.from(headings, ([, title]) =>
+    title.trim().toLowerCase().replace(/[^\p{L}\p{N}_ -]/gu, "").replaceAll(" ", "-"));
+  sections.set(path.join(repositoryRoot, relativePath), new Set(ids));
+}
 
 const markdownLinkPattern = /!?(?:\[[^\]]*\])\(([^)]+)\)/g;
 for (const [relativePath, content] of markdownContent) {
   for (const match of content.matchAll(markdownLinkPattern)) {
     const rawTarget = match[1].trim().replace(/^<|>$/g, "");
-    const target = rawTarget.split("#", 1)[0];
-    if (!target || target.startsWith("#") || target.startsWith("mailto:")) {
+    const [target, fragment] = rawTarget.split("#", 2);
+    if (target.startsWith("mailto:")) {
       continue;
     }
     if (/^https?:\/\//.test(target)) {
@@ -270,10 +286,13 @@ for (const [relativePath, content] of markdownContent) {
       continue;
     }
 
-    const decodedTarget = decodeURIComponent(target);
-    const absoluteTarget = path.resolve(path.dirname(path.join(repositoryRoot, relativePath)), decodedTarget);
+    const source = path.join(repositoryRoot, relativePath);
+    const absoluteTarget = target ? path.resolve(path.dirname(source), decodeURIComponent(target)) : source;
     assert(absoluteTarget.startsWith(`${repositoryRoot}${path.sep}`), `${relativePath} links outside the repository: ${target}`);
     assert(await exists(absoluteTarget), `${relativePath} contains a broken local link: ${target}`);
+    if (fragment && absoluteTarget.endsWith(".md")) {
+      assert(sections.get(absoluteTarget)?.has(decodeURIComponent(fragment)), `${relativePath} contains a broken section link: ${rawTarget}`);
+    }
   }
 }
 

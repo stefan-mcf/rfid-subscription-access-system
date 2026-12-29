@@ -4,7 +4,7 @@
   "claims": [
     {
       "id": "RFID-001",
-      "statement": "Unknown, inactive, repeated, busy, and unavailable states fail closed.",
+      "statement": "The reference model denies access for unknown tags, inactive subscriptions, reads inside the lockout, a busy controller or an unavailable field connection.",
       "status": "validated",
       "basis": [
         "tests/Rfid.ReferenceModel.Tests/AccessDecisionEngineTests.cs",
@@ -13,7 +13,7 @@
     },
     {
       "id": "RFID-002",
-      "statement": "Provider-neutral subscription events are projected in order and duplicate delivery is repeat-safe.",
+      "statement": "The reference model ignores duplicate subscription events and rejects older sequences.",
       "status": "validated",
       "basis": [
         "tests/Rfid.ReferenceModel.Tests/StateControlTests.cs",
@@ -42,7 +42,7 @@
     },
     {
       "id": "RFID-005",
-      "statement": "Local outbox enqueue and acknowledgement operations are repeat-safe.",
+      "statement": "A second enqueue of the same message ID creates no duplicate, and a repeated acknowledgement preserves the first timestamp.",
       "status": "validated",
       "basis": [
         "tests/Rfid.ReferenceModel.Tests/StateControlTests.cs",
@@ -77,7 +77,7 @@
     },
     {
       "id": "RFID-009",
-      "statement": "The project owner confirms that the delivered system works as intended; new physical acceptance receipts are not part of this public update.",
+      "statement": "On 24 October 2026 the project owner confirmed that the delivered system worked as intended.",
       "status": "owner_confirmed",
       "basis": [
         "docs/current-status.md"
@@ -85,7 +85,7 @@
     },
     {
       "id": "RFID-010",
-      "statement": "Live payments, approved pricing, client revenue, and long-term savings are outside the published claim boundary.",
+      "statement": "The published records exclude live payments, approved pricing, client revenue and long-term savings.",
       "status": "excluded",
       "basis": [
         "docs/publication-boundary.md"

@@ -1,47 +1,28 @@
 # Subscription reconciliation
 
-## Why reconciliation is required
+A checkout redirect can reach the customer before the matching subscription event reaches the server. The access service uses the last confirmed subscription state until the update arrives.
 
-Checkout completion, invoice state, subscription state, and local access eligibility can change at different times. Redirecting a browser after checkout is not a durable commercial record, and webhook delivery can be repeated or reordered.
+## Duplicate and late events
 
-The lifecycle path therefore treats provider events as inputs to an ordered projection rather than direct overwrites of customer access state.
+In the [synthetic history](../examples/subscription-state-changes.json), event 1 records `pending_checkout` and event 2 records `active`. The [projection test](../tests/Rfid.ReferenceModel.Tests/StateControlTests.cs) starts with event 2, sends it again, then delivers event 1 late. The vehicle stays active at sequence 2.
 
-## Processing sequence
+| Delivery | Result in the [reference model](../src/Rfid.ReferenceModel/SubscriptionProjection.cs) |
+| :--- | :--- |
+| **Event 2** | Apply the active subscription and record its event ID. |
+| **Event 2 again** | Return `Duplicate` because the ID has already been processed. |
+| **Event 1** | Return `OutOfOrder` because its sequence is older than the current state. |
 
-1. Receive the provider event body and signature metadata.
-2. Verify the signature before parsing it into the trusted transition path.
-3. Record the provider event reference with a uniqueness constraint.
-4. Place valid events on the ordered processing path.
-5. Compare sequence and current projection state.
-6. Apply a forward transition once.
-7. Store the event receipt and reconciled current state in one durable boundary.
-8. Refresh customer, operator, and tag-entitlement views from that state.
+The hosted service verifies the provider signature and stores the provider event reference under a uniqueness constraint. It applies ordered updates and saves the receipt and resulting state in one transaction. The customer, operator and tag records use that state. The public model exercises ordering and duplicate handling in memory.
 
-## State model
+## Subscription states
 
-The public schema uses these provider-neutral states:
+| [Contract value](../contracts/subscription-state-change.schema.json) | Effect on access |
+| :--- | :--- |
+| `pending_checkout` | The customer has chosen a plan and payment is still pending. |
+| `active` | The vehicle can qualify for access once the tag and site checks pass. |
+| `past_due` | Access is suspended until the billing issue is resolved. |
+| `paused` | The subscription is on hold. |
+| `cancelled` | The subscription no longer grants access. |
+| `incomplete` | The subscription setup never reached an eligible state. |
 
-| State | Meaning for the application |
-| --- | --- |
-| `pending_checkout` | Plan selected; no current paid entitlement |
-| `active` | Commercial state can participate in access eligibility |
-| `past_due` | Access is fail-closed pending commercial resolution |
-| `paused` | Access is fail-closed by an explicit lifecycle state |
-| `cancelled` | No current commercial entitlement |
-| `incomplete` | Setup did not reach an eligible current state |
-
-The access API does not infer eligibility from a checkout redirect or an invoice screenshot. It reads the reconciled current state.
-
-## Idempotency and ordering
-
-- provider event reference prevents the same event from applying twice;
-- sequence protects current state from older delivery;
-- current state and event receipt are stored separately;
-- repeated delivery can be acknowledged safely; and
-- unresolved or invalid input fails closed.
-
-The executable [`SubscriptionProjection`](../src/Rfid.ReferenceModel/SubscriptionProjection.cs) demonstrates duplicate and out-of-order handling with synthetic data.
-
-## Sandbox boundary
-
-The amount shown in the published billing screen is a temporary test price used only in provider sandbox mode. It is not commercial pricing. The screen establishes checkout, subscription, invoice, lifecycle-event, and Billing Portal behaviour only. It does not establish live payments, production pricing approval, revenue, or client savings.
+The [Stripe sandbox capture](../assets/05-stripe-sandbox-billing-state.png) uses a temporary test price. The [publication scope](publication-boundary.md) covers commercial exclusions.

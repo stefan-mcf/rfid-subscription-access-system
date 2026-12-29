@@ -2,99 +2,99 @@
 
 [![Validate](https://github.com/stefan-mcf/rfid-subscription-access-system/actions/workflows/validate.yml/badge.svg)](https://github.com/stefan-mcf/rfid-subscription-access-system/actions/workflows/validate.yml)
 
-**Edge control for a subscription car wash using .NET, CODESYS and AWS**
+**Car wash access control with .NET, CODESYS and AWS**
 
-The platform links a vehicle’s RFID tag to its subscription and the wash program included in its plan. Customers manage vehicles and plans online. At the wash bay, a **Pepperl+Fuchs reader** identifies the vehicle and an on-site .NET service checks its access. The operator can see which vehicle is present, why it qualifies and whether the controller is ready.
+The platform matches a vehicle’s RFID tag to its subscription and selects the wash program included in its plan. Customers manage their vehicles online. At the bay, a .NET service checks the tag against a local SQLite register. The operator sees the vehicle, its access decision and the controller’s status on a dashboard hosted on AWS.
 
-The .NET service communicates with a **CODESYS programmable logic controller (PLC) over OPC UA**. For an approved wash, it sends a numbered request for the selected program. The PLC controls the output pulse and reports its state. AWS hosts the customer and operator applications, while the site can make access decisions from a local SQLite database.
+The site service sends approved requests to a CODESYS programmable logic controller (PLC) over OPC UA. In a [manual field test](docs/case-study.md#manual-test-results), the PLC acknowledged the request. The recording showed **a pulse on the selected output**. The other wash outputs stayed off in the samples, and the controller still reported busy at the final check.
 
 [Platform architecture](docs/architecture.md) · [CODESYS case study](docs/case-study.md) · [Run the demo](#run-the-synthetic-demo) · [Verification](docs/verification-matrix.md)
 
-![An Ethernet RFID reader and a CODESYS PLC connect to the local .NET service. The site exchanges tag updates, requests, health and command results with AWS.](assets/platform-flow.svg)
+![The RFID reader and CODESYS PLC communicate with the on-site .NET service. AWS hosts the operator and customer applications.](assets/platform-flow.svg)
 
-## From a tag read to a wash request
+## RFID access and wash approval
 
-| Stage | What happens |
+| Stage | Control |
 | :--- | :--- |
-| **Vehicle registration** | The customer selects a plan for a vehicle. The hosted service reconciles subscription events and an operator [assigns the tag](assets/07-tag-assignment-and-claim-lookup.png). |
-| **Reader acquisition** | The edge worker normalises the tag ID and associates it with a reader, bay and observation time. It filters repeated reports while the vehicle remains in range. |
-| **Local access** | In [local mode](docs/local-edge-and-outbox.md), the site checks the tag register in SQLite and records the decision and its pending delivery together. |
-| **Manual approval** | The application checks that the same tag is still present and saves the operator’s request before it queues a command. With outputs disabled, it records the intent and stops there. |
-| **PLC execution** | The .NET service checks controller status over OPC UA. A CODESYS function block validates the request, times the selected output and reports acceptance or rejection. |
+| **Tag assignment** | An operator [links a tag to a vehicle](assets/07-tag-assignment-and-claim-lookup.png). The [subscription service](docs/subscription-reconciliation.md) applies billing events in sequence so a late event cannot reverse a newer update. |
+| **Tag detection** | A Pepperl+Fuchs reader reports the tag over Ethernet. The .NET worker on the Berghof MC-Pi Pro filters repeated reads while the vehicle stays in range. |
+| **Local access** | The service checks the tag, subscription expiry and repeat lockout. It saves the event and a pending [outbox entry](docs/local-edge-and-outbox.md) in one SQLite transaction. |
+| **Manual approval** | The API checks that the tag still matches the vehicle on the operator’s screen. It saves the request before queuing a command. |
+| **Wash output** | The site checks for a busy controller, an active pulse or a fault. A CODESYS function block validates the program, times the output and reports the result. |
 
-## Integrating .NET with CODESYS
+## CODESYS command handling
 
-A command can reach the controller successfully and still leave the operator with conflicting information. During a **28 June 2026** field test, the edge service recorded success and the selected output went active. An older PLC routine also reported that the pulse had aborted.
+On 28 June 2026, the .NET service logged a successful command while an older PLC routine reported an aborted pulse. The older routine shared a status indicator with the new wash function block. When the block started a pulse, the older routine could mistake it for its own and apply its abort rule.
 
-Both routines could see the same pulse state. The fix limited the older routine’s abort logic to pulses it had started. In the repeat test, a real tag read led to manual approval, the controller acknowledged the matching request and **only the selected wash output went active** in the samples. The output switched off while the rig still reported busy. The dashboard showed that another approval was unavailable.
+A change to the **Structured Text** logic restricted the older routine to pulses it had started. A repeat run recorded no abort. All wash outputs were off at the final check. The dashboard showed that another approval was unavailable.
 
-![Controller observations from the manual trial. Only the selected output went active. All wash outputs returned to off while the busy signal stayed on.](assets/controller-readback.svg)
+![During the repeat test the selected output switched on and then off. The other outputs stayed off in the samples and the rig remained busy at the final check.](assets/controller-readback.svg)
 
-*The [field case study](docs/case-study.md) compares both runs. These observations cover the PLC signals. Confirming a completed wash requires separate onsite evidence.*
+The [field comparison](docs/case-study.md#manual-test-results) covers PLC signals. Confirming a completed wash requires a separate [equipment check](docs/field-safety-and-commissioning.md#operator-checks).
 
-## How the site works with AWS
+## AWS services and local storage
 
-The ASP.NET Core application runs on **AWS App Runner** behind CloudFront. It maintains accounts, vehicle plans and tag assignments in **Aurora PostgreSQL**. The site pulls a complete tag register. If a successful update omits a previously active tag, the local service deactivates it.
+CloudFront routes customer and operator requests to ASP.NET Core on AWS App Runner. Aurora PostgreSQL stores [customer accounts](docs/customer-account-security.md), vehicle plans and tag assignments. Each site downloads a complete tag register. A successful refresh deactivates previously active tags missing from the new register.
 
-The on-site service also sends a regular status report to the hosted API. The response can carry queued operator requests. A later report returns the command result. This gives the dashboard visibility into the reader and controller while the PLC retains control of output timing.
+The site collects queued commands when it sends a status report to the hosted API. A later report carries the result back to the dashboard. If the connection drops, [remote approvals](docs/architecture.md#operator-commands) have to wait. Local tag checks can continue against the last valid register.
 
-![Historical operator dashboard with vehicle details, tag reads and access decisions alongside API and database status.](assets/06-operator-and-edge-access-decisions.png)
+![Operator dashboard showing an approved scan, the subscription tier, recent events and API and database status.](assets/06-operator-and-edge-access-decisions.png)
 
-*Historical operator view. The [wash controls](assets/08-wash-controls-outputs-disabled.png) show **Off** mode with all four output indicators off.*
+*This archived dashboard shows an approval for an active Premium plan and a denial for a registered tag without an active subscription. The separate [wash controls](assets/08-wash-controls-outputs-disabled.png) show Off mode with all four indicators off.*
 
-| Engineering check | Recorded result |
+| Check | Recorded result |
 | :--- | :--- |
-| **Local storage** | [Six synthetic events on the edge controller](docs/local-edge-and-outbox.md#checking-local-storage-on-the-controller) produced three approvals and three denials. SQLite held all six events and six matching messages awaiting delivery. |
-| **Database migration** | [2,515 event records matched](docs/aurora-migration.md) after the move from fixed RDS compute to Aurora Serverless v2. All 284 application checks passed. |
-| **Idle recovery** | The recorded cold resume took **15.65 seconds**. With the tag register on site, a local eligibility check can finish without waiting for the hosted database to wake up. |
+| **On-site SQLite** | [Six synthetic events](docs/local-edge-and-outbox.md#sqlite-storage-test) produced three approvals and three denials. All six messages were still pending at readback. |
+| **Aurora migration** | The [cutover checks](docs/aurora-migration.md) counted 2,515 events in each database. All 284 application checks and 20 broker checks passed. |
+| **Cold start** | After retirement of the original RDS instance, Aurora took **15.65 seconds** to resume in the recorded test. The local tag lookup avoids that wait. |
 
 ## Run the synthetic demo
 
-The public .NET model reproduces the access rules, output planning and message handling in memory. It uses synthetic tags, keeps all outputs disabled and makes no connection to AWS or a PLC. The operational software and CODESYS project remain private.
-
-From the repository root, use the [.NET 10 SDK](global.json) to follow a single read.
+Run the in-memory model with the [.NET 10 SDK](global.json) at the repository root. It uses synthetic tags and has no AWS or PLC connection.
 
 ```bash
 dotnet run --project src/Rfid.ReferenceModel
 ```
 
-The first tag qualifies for **program 2**. Look for `"decision": "allow"` and `"actuation_permitted": false`. The [output intent](examples/output-intents.json) records `dry_run_only`.
+The first tag qualifies for program 2. The [decision](examples/decisions.json) reads `"decision": "allow"`. The matching [output intent](examples/output-intents.json) records `"actuation_permitted": false` with reason `dry_run_only`.
 
-**Replay all four reads** and run the tests.
+Replay all four reads and run the behavioural tests.
 
 ```bash
 dotnet run --project src/Rfid.ReferenceModel -- --replay
 dotnet test Rfid.SubscriptionAccess.Reference.slnx
 ```
 
-![The decision expires after 15 seconds. The same tag returns at 65 seconds, inside the 120-second lockout.](assets/access-window.svg)
+![The approval expires after 15 seconds. The same tag returns 65 seconds after approval, inside the 120-second lockout.](assets/access-window.svg)
 
 | Elapsed time | Result in the [replay](src/Rfid.ReferenceModel/Program.cs) |
 | :--- | :--- |
-| **0 seconds** | The first approval lasts up to 15 seconds. The [planner](src/Rfid.ReferenceModel/OutputIntentPlanner.cs) suppresses the output two seconds later. |
-| **60 seconds** | The [access engine](src/Rfid.ReferenceModel/AccessDecisionEngine.cs) returns `unknown_tag` for an unregistered vehicle. |
-| **65 seconds** | The first tag returns during the two-minute lockout. The decision is `repeat_lockout`. |
-| **120 seconds** | The simulated controller connection is down. The service returns `field_path_unavailable` before checking the third tag’s subscription. |
+| **0 seconds** | The first approval lasts 15 seconds. The [output planner](src/Rfid.ReferenceModel/OutputIntentPlanner.cs) suppresses the request two seconds after approval. |
+| **60 seconds** | The [access engine](src/Rfid.ReferenceModel/AccessDecisionEngine.cs) returns `unknown_tag` for an unregistered tag. |
+| **65 seconds** | The first tag returns. Its approval has expired, but the two-minute lockout still applies. The result is `repeat_lockout`. |
+| **120 seconds** | The simulated controller connection drops. The engine returns `field_path_unavailable` before checking the third tag’s overdue subscription. |
 
-## Verify the repository
+## Repository checks
 
-With Node.js 24 or later and the .NET SDK installed, run the full check from the repository root.
+With Node.js 24 or later and the .NET SDK installed, run the model and contract checks used by [GitHub Actions](.github/workflows/validate.yml).
 
 ```bash
 npm ci
 npm run validate:all
 ```
 
-The [validator](scripts/validate-public-repository.mjs) compares two replays byte for byte and checks the results against [seven JSON contracts](docs/verification-matrix.md#contract-map). It also checks the screenshot hashes, documentation links and [claim matrix](verification/claim-matrix.json).
+The [access tests](tests/Rfid.ReferenceModel.Tests/AccessDecisionEngineTests.cs) check the exact lockout boundary. The [planner tests](tests/Rfid.ReferenceModel.Tests/OutputIntentPlannerTests.cs) reject a request that arrives exactly at expiry. The [validator](scripts/validate-public-repository.mjs) compares two replays byte for byte and checks the results against [seven JSON contracts](docs/verification-matrix.md#contract-map).
 
-## Review guide
+## Review in 2, 5 or 15 minutes
 
-| Time | Where to start |
+| Time | Review path |
 | :--- | :--- |
-| **2 minutes** | Follow the [system diagram](#rfid-subscription-and-access-platform) and the [controller readback](#integrating-net-with-codesys). |
-| **5 minutes** | Compare the two [CODESYS field runs](docs/case-study.md) and trace the [edge connection to AWS](docs/architecture.md). |
-| **15 minutes** | [Run the replay](#run-the-synthetic-demo), inspect the [state tests](tests/Rfid.ReferenceModel.Tests/StateControlTests.cs) and review the [Aurora migration](docs/aurora-migration.md). |
+| **2 minutes** | Locate the PLC in the [system diagram](assets/platform-flow.svg) and compare the [output signals](#codesys-command-handling) before and after the pulse. |
+| **5 minutes** | Check which routine [controls the pulse](docs/case-study.md#pulse-ownership) and what the [local database test](docs/local-edge-and-outbox.md#sqlite-storage-test) recorded. |
+| **15 minutes** | [Run the replay](#run-the-synthetic-demo), inspect the [state tests](tests/Rfid.ReferenceModel.Tests/StateControlTests.cs) and review the [Aurora cutover](docs/aurora-migration.md). |
 
-The [delivery record](docs/current-status.md) contains the project owner’s confirmation from 24 October 2026. The [evidence index](docs/evidence.md) distinguishes historical controller observations, application captures and Stripe sandbox examples.
+## Evidence and reuse
 
-[Publication scope](docs/publication-boundary.md) · [Licence](LICENSE)
+The [field observations and application captures](docs/evidence.md) document the delivered project. The [October delivery confirmation](docs/current-status.md) came from the project owner. Billing examples use Stripe sandbox. The operational software, PLC project and site configuration remain private.
+
+[Verification matrix](docs/verification-matrix.md) · [Publication scope](docs/publication-boundary.md) · [Proprietary licence](LICENSE)

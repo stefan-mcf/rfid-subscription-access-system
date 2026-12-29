@@ -1,37 +1,23 @@
-# Publication boundary
+# Publication scope
 
-## Included
+The repository includes a .NET 10 reference model, synthetic examples, seven JSON contracts and automated tests. The [evidence index](evidence.md) covers the application screenshots, controller observations, local SQLite test and database migration.
 
-- dated summaries of the controller signals and the on-site SQLite check
-- system architecture and responsibility boundaries
-- selected screens with personal and client data removed
-- provider-neutral JSON Schemas
-- synthetic examples with deterministic identifiers
-- a small .NET 10 reference model
-- behavioural tests for state and safety controls
-- migration and verification notes
-- explicit hosted-versus-onsite acceptance status
+## Private material
 
-## Excluded
+| Area | Excluded material |
+| :--- | :--- |
+| **Customers** | Names, email addresses, phone numbers, registrations, live tag values and claim codes. |
+| **Billing** | Provider identifiers for customers, checkouts, subscriptions, invoices and events. |
+| **Infrastructure** | Account numbers, resource names, endpoints, network identifiers, device addresses and VPN routes. |
+| **Controls** | PLC symbols, program mappings, controller project files, raw traces, site configuration, field runbooks and operational source. |
+| **Credentials** | Tokens, cookies, signatures, connection strings, environment files and private account navigation. |
 
-- customer names, email addresses, phone numbers, and vehicle registrations
-- live RFID tag values and claim codes
-- payment customer, checkout, subscription, invoice, and event identifiers
-- account numbers, cloud resource names, endpoints, and network topology identifiers
-- device addresses, VPN routes, controller symbols, and program mappings
-- credentials, tokens, cookies, signatures, connection strings, and environment files
-- client configuration and field runbooks
-- operational source code
-- screenshots that expose browser chrome, private account navigation, or unrelated provider controls
+The [manual field comparison](case-study.md) covers a live tag read, PLC acknowledgement and sampled output states. Physical acceptance records remain private. The output signals alone cannot establish a completed wash.
 
-## Commercial boundary
+## Billing and example data
 
-The billing material is sandbox-only and uses a temporary test price. The repository does not claim live payments, approved production pricing, client revenue, final long-term savings, or production transaction volume.
+The billing screens use Stripe sandbox and a temporary test price. They provide no evidence of live payments, approved pricing, sales volume, revenue or long-term savings.
 
-## Physical boundary
+Every example file declares `"fixture": "synthetic"`. The [sample reads](../examples/rfid-reads.json) use reserved hexadecimal tag values. Other records use `demo-` identifiers.
 
-The [manual field comparison](case-study.md) reports the original tag read, PLC response and sampled output states. The public package omits raw controller traces and physical acceptance records. Output activity alone cannot establish a completed mechanical cycle.
-
-## Synthetic data rule
-
-All public JSON example files declare `"fixture": "synthetic"`. Identifiers use deterministic `demo-` references or reserved hexadecimal tag examples. They are not copied from customer, payment, cloud, device, or field systems.
+[Licence](../LICENSE)

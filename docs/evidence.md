@@ -1,20 +1,20 @@
-# Application and migration evidence
+# Field tests and application records
 
 ## Site observations
 
-| Date | What the project recorded |
+| Date | Observation |
 | :--- | :--- |
-| **17 June 2026** | [Six synthetic observations on the site controller](local-edge-and-outbox.md#checking-local-storage-on-the-controller). All six SQLite events had a matching pending message. |
-| **28 June 2026** | [Two manual wash requests](case-study.md#comparing-the-two-manual-runs). The [controller figure](../assets/controller-readback.svg) summarises the repeat run after the Structured Text change. |
-| **30 June 2026** | [An online edge service with unavailable PLC variables](case-study.md#why-controller-health-needs-its-own-check). The operator view reported that wash output was unavailable. |
+| **17 June 2026** | [Six synthetic observations on the site controller](local-edge-and-outbox.md#sqlite-storage-test). All six SQLite events had a matching pending message. |
+| **28 June 2026** | [Two selected manual runs](case-study.md#manual-test-results). The repeat run showed no abort after the Structured Text change. |
+| **30 June 2026** | [An online edge service with unavailable PLC variables](case-study.md#controller-availability). The operator view reported that wash output was unavailable. |
 
-These summaries omit site identifiers, tag values, PLC variable names and raw traces. The [delivery record](current-status.md) covers the later owner confirmation.
+The [controller diagram](../assets/controller-readback.svg) combines the recorded pulse sample with the final readback. The raw traces remain private.
 
-## Original application and migration records
+## Application and database records
 
-These nine records come from the original project. The [asset manifest](../assets/manifest.json) lists each file’s dimensions and SHA-256 digest. The synthetic [CLI replay](../README.md#run-the-synthetic-demo) has its own inputs and expected results.
+The [asset manifest](../assets/manifest.json) lists dimensions and SHA-256 digests for the nine original PNG files. The [current architecture diagram](../assets/platform-flow.svg) and [synthetic replay timeline](../assets/access-window.svg) are separate illustrations.
 
-| Historical record | What to inspect |
+| Record | Contents |
 | :--- | :--- |
 | [System overview](../assets/01-subscription-to-access-decision.png) | Where the customer, billing, access and field systems exchange information. |
 | [Plan selection](../assets/02-vehicle-plan-selection.png) | The link between a vehicle and its plan. |
@@ -26,7 +26,7 @@ These nine records come from the original project. The [asset manifest](../asset
 | [Wash controls](../assets/08-wash-controls-outputs-disabled.png) | Off mode and four inactive output indicators. The dashboard alone cannot establish a physical response. |
 | [Aurora migration](../assets/09-aurora-serverless-database-migration.png) | The original and replacement databases, run totals and resume time. |
 
-## Original system overview
+## System overview at publication
 
 ![Historical overview of the customer, billing, RFID, operator and field components.](../assets/01-subscription-to-access-decision.png)
 

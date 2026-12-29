@@ -37,7 +37,7 @@ In [automatic mode](docs/field-safety-and-commissioning.md#operating-modes), the
 | **PLC sequence number** | Identifies a new request across repeated PLC scans. The service checks the accepted and rejected sequences before reporting the outcome. |
 | **Output readback** | Shows which signal went active and whether it returned to off. The rig can remain busy after the pulse ends. |
 
-In a [manual field test](docs/case-study.md#manual-test-results), the service logged a successful request while an older PLC routine reported an abort. The older routine shared a status indicator with the wash function block, so it could abort a pulse that the block had started. The **Structured Text** change restricted the abort rule to the older routine’s own pulses.
+In a [manual field test](docs/case-study.md#manual-test-results), the service logged a successful request while an older PLC routine reported an abort. The older routine shared a status indicator with the wash function block, so it could abort a pulse that the block had started. The [Structured Text change](docs/case-study.md#pulse-ownership) restricted the abort rule to pulses the older routine had started itself.
 
 ![During the repeat test the selected output switched on and then off. The other outputs stayed off in the samples and the rig remained busy at the final check.](assets/controller-readback.svg)
 
@@ -49,7 +49,7 @@ Amazon CloudFront routes customer and operator requests to **ASP.NET Core on AWS
 
 ### Tag updates and event delivery
 
-The site downloads a complete tag register. After a successful download, the service deactivates any previously active tag absent from the new register. If the download or a database write fails, the site keeps the previous register and its expiry times.
+The site downloads a [complete tag register](docs/local-edge-and-outbox.md#tag-register-updates). After a successful update, the service deactivates any previously active tag missing from the new register. If the download or a database write fails, the site keeps the previous register and its expiry times.
 
 Each local decision creates an [outbox entry](docs/local-edge-and-outbox.md#sqlite-storage-test). A failed delivery leaves the message available for retry. Updating the register leaves pending messages untouched.
 
@@ -110,15 +110,9 @@ npm ci
 npm run validate:all
 ```
 
-The [access tests](tests/Rfid.ReferenceModel.Tests/AccessDecisionEngineTests.cs) accept a fresh read exactly at the lockout boundary. The [planner tests](tests/Rfid.ReferenceModel.Tests/OutputIntentPlannerTests.cs) reject a request that arrives exactly at expiry. The [validator](scripts/validate-public-repository.mjs) compares two replays byte for byte and checks the results against [seven JSON contracts](docs/verification-matrix.md#contract-map).
+The [access tests](tests/Rfid.ReferenceModel.Tests/AccessDecisionEngineTests.cs) accept a fresh read exactly at the lockout boundary. The [planner tests](tests/Rfid.ReferenceModel.Tests/OutputIntentPlannerTests.cs) reject a request that arrives exactly at expiry.
 
-## Review in 2, 5 or 15 minutes
-
-| Time | Review path |
-| :--- | :--- |
-| **2 minutes** | Locate the PLC in the [system diagram](assets/platform-flow.svg) and compare the [output signals](#codesys-command-handling) before and after the pulse. |
-| **5 minutes** | Check which routine [controls the pulse](docs/case-study.md#pulse-ownership) and how the site [handles a failed update](docs/local-edge-and-outbox.md#tag-register-updates). |
-| **15 minutes** | [Run the replay](#run-the-synthetic-demo), inspect the [state tests](tests/Rfid.ReferenceModel.Tests/StateControlTests.cs) and review the [Aurora cutover](docs/aurora-migration.md). |
+The [register tests](tests/Rfid.ReferenceModel.Tests/StateControlTests.cs#L25-L69) check that a complete update can remove a tag while a partial, stale or invalid update preserves the current register. The [validator](scripts/validate-public-repository.mjs) compares two replays byte for byte and checks the results against [seven JSON contracts](docs/verification-matrix.md#contract-map).
 
 ## Evidence and reuse
 

@@ -30,32 +30,40 @@ public static class OutputIntentPlanner
         AccessDecision decision,
         OutputMode mode,
         bool fieldCommissioned,
-        DateTimeOffset requestedAt)
+        DateTimeOffset requestedAt,
+        string intentId)
     {
+        if (mode is not (OutputMode.DryRun or OutputMode.Live))
+        {
+            throw new ArgumentOutOfRangeException(nameof(mode));
+        }
+
         if (decision.Decision != AccessOutcome.Allow ||
-            decision.WashProgram is null ||
+            decision.Reason != AccessReasons.ActiveSubscription ||
+            decision.WashProgram is null or < 1 or > 3 ||
+            requestedAt < decision.DecidedAt ||
             decision.ValidUntil is null)
         {
-            return Suppressed(decision, mode, fieldCommissioned, requestedAt, "decision_not_allowed");
+            return Suppressed("decision_not_allowed");
         }
 
         if (decision.ValidUntil <= requestedAt)
         {
-            return Suppressed(decision, mode, fieldCommissioned, requestedAt, "decision_expired");
+            return Suppressed("decision_expired");
         }
 
         if (mode == OutputMode.DryRun)
         {
-            return Suppressed(decision, mode, fieldCommissioned, requestedAt, "dry_run_only");
+            return Suppressed("dry_run_only");
         }
 
         if (!fieldCommissioned)
         {
-            return Suppressed(decision, mode, fieldCommissioned, requestedAt, "field_not_commissioned");
+            return Suppressed("field_not_commissioned");
         }
 
         return new OutputIntent(
-            $"demo-intent-{decision.CorrelationId}",
+            intentId,
             decision.CorrelationId,
             decision.WashProgram.Value,
             mode,
@@ -65,23 +73,17 @@ public static class OutputIntentPlanner
             "eligible",
             requestedAt,
             decision.ValidUntil.Value);
-    }
 
-    private static OutputIntent Suppressed(
-        AccessDecision decision,
-        OutputMode mode,
-        bool fieldCommissioned,
-        DateTimeOffset requestedAt,
-        string reason) =>
-        new(
-            $"demo-intent-{decision.CorrelationId}",
+        OutputIntent Suppressed(string reason) => new(
+            intentId,
             decision.CorrelationId,
-            decision.WashProgram,
+            reason == "decision_not_allowed" ? null : decision.WashProgram,
             mode,
             fieldCommissioned,
             false,
             OutputIntentStatus.Suppressed,
             reason,
             requestedAt,
-            decision.ValidUntil ?? requestedAt);
+            reason is "decision_not_allowed" or "decision_expired" ? requestedAt : decision.ValidUntil!.Value);
+    }
 }

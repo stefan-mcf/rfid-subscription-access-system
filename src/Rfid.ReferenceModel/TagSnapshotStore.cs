@@ -19,6 +19,11 @@ public sealed class TagSnapshotStore
     {
         ArgumentNullException.ThrowIfNull(snapshot);
 
+        if (!snapshot.FullSnapshot)
+        {
+            throw new InvalidOperationException("A complete tag snapshot is required.");
+        }
+
         if (snapshot.Version <= Version)
         {
             return SnapshotApplyResult.Stale;

@@ -6,7 +6,7 @@
   "scripts": {
     "validate": "node scripts/validate-public-repository.mjs",
     "validate:dotnet": "dotnet test Rfid.SubscriptionAccess.Reference.slnx --configuration Release",
-    "validate:all": "npm run validate && npm run validate:dotnet"
+    "validate:all": "npm run validate:dotnet && npm run validate -- --replay"
   },
   "engines": {
     "node": ">=24"

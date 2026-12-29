@@ -1,101 +1,45 @@
-# System case study
+# A second read at the wash bay
 
-## Context
+A driver can hold a valid subscription, receive an access approval and still see an idle wash bay. To explain that outcome, the operator needs to see which vehicle qualified, when the approval expired and what happened to the output request.
 
-A subscription car-wash access system crosses commercial, identity, cloud, local-network, and physical-control boundaries. A single “active” flag cannot safely describe all of them.
+The [public replay](../README.md#run-the-synthetic-demo) follows a synthetic vehicle through those checks. The application captures below come from the delivered project and use a separate set of records.
 
-The implementation needed to connect:
+## Which vehicle qualifies?
 
-- a verified customer account;
-- one or more vehicles;
-- a plan and current subscription state per vehicle;
-- an RFID tag and assignment state;
-- a reason-coded access decision;
-- a local reader and controller path; and
-- an operator surface that exposes state without bypassing controls.
+A customer can own several vehicles. Each has its own plan, payment state and tag assignment. The service checks [account ownership](customer-account-security.md) before creating a checkout session and resolves the billing customer on the server.
 
-## Operating objective
+![Historical customer view showing the plan, billing state and tag assignment for a vehicle.](../assets/04-customer-account-and-access-state.png)
 
-Create one traceable path from customer subscription to RFID eligibility while retaining four independent gates:
+*An active subscription can still be waiting for a tag. The [operator lookup](../assets/07-tag-assignment-and-claim-lookup.png) handles that assignment separately.*
 
-1. identity and record ownership;
-2. reconciled commercial state;
-3. short-lived access eligibility; and
-4. local field safety and acknowledgement.
+The checkout redirect can arrive before a signed subscription event. The hosted service stores the event receipt and applies each transition in order. In the [synthetic history](../examples/subscription-state-changes.json), event 2 activates the vehicle. Replaying event 1 after that would send the vehicle back to checkout. The [projection test](../tests/Rfid.ReferenceModel.Tests/StateControlTests.cs) checks that the older event cannot do this.
 
-## What was implemented
+## Why the second read fails
 
-### Customer and billing
+The first observation of `A1B2C3D4` matches an active vehicle in [snapshot 42](../examples/tag-snapshots.json). The reader sees the same tag again 65 seconds later. A decision that expires after 15 seconds cannot stop that second read by itself. The service remembers when it last approved the tag and checks a separate two-minute lockout.
 
-- email-first account entry and verified identity;
-- customer-owned vehicle and plan selection;
-- sandbox Checkout session creation;
-- server-side Billing Portal ownership resolution;
-- explicit plan, payment, tag, and vehicle states; and
-- signed, ordered, duplicate-resistant lifecycle processing.
+| Time in UTC | Record for the first tag |
+| :--- | :--- |
+| **02:00:00** | [Decision 001](../examples/decisions.json) grants program 2. The lockout starts. |
+| **02:00:01** | The site queues the decision for delivery. Its [outbox message](../examples/local-outbox.json) remains pending in this run. |
+| **02:00:02** | [Intent 001](../examples/output-intents.json) records `dry_run_only`. The [event history](../examples/wash-events.json) ends with a simulated rejection. |
+| **02:00:15** | The decision expires. The planner rejects a request that arrives exactly at this time. |
+| **02:01:05** | The second read of the same tag produces `repeat_lockout`. The denial carries no program. |
 
-### Access and local runtime
+Three details matter when investigating this case. The first decision remains an approval in the history. The dry run prevents a command. The pending message tells the operator that the upstream service has yet to acknowledge the event.
 
-- normalised RFID reads with correlation and sequence IDs;
-- a full, versioned local tag-entitlement snapshot;
-- stable allow-or-deny reasons;
-- repeat-read and busy-state gates;
-- durable local outbox delivery;
-- dry-run output intents; and
-- distinct command requested, acknowledged, and rejected events.
+![Historical operator controls showing wash outputs switched off.](../assets/08-wash-controls-outputs-disabled.png)
 
-### Operator and cloud
+*The operator view shows the output mode. A controller acknowledgement and an observed wash cycle have their own [acceptance checks](field-safety-and-commissioning.md).*
 
-- customer, subscription, tag, and decision context in one operator surface;
-- controlled tag assignment and activation;
-- off, manual, and automatic mode visibility;
-- hosted PostgreSQL state on private Aurora Serverless v2; and
-- explicit hosted-versus-onsite health boundaries.
+## When the connection drops
 
-## Key design decisions
+The fourth read belongs to a vehicle with a past-due subscription. In the replay, the field connection becomes unavailable at the same time. The local service checks connectivity first and returns `field_path_unavailable`. Correcting the billing state alone would leave the connection fault unresolved.
 
-### Current state is a projection, not the provider event
+The [outbox](local-edge-and-outbox.md) handles a separate failure. When delivery to the hosted service stalls, the site retains the event and retries with the same ID. The reference tests exercise repeated acknowledgement in memory. SQLite persistence belongs to the deployed service.
 
-The provider event is stored and deduplicated first. Current subscription state changes only through an ordered projection. This prevents duplicate delivery from applying twice and blocks older events from reversing a newer state.
+## Why the database can pause
 
-### Full snapshots replace local entitlement state
+The hosted PostgreSQL workload had long periods without connections. Moving to Aurora Serverless v2 allowed the database to pause at idle, with a delay on the next request. The [recorded cold resume](aurora-migration.md) took **15.65 seconds**. That observation illustrates the risk of putting a hosted database call inside a short-lived local decision.
 
-Incremental local changes can leave removed tags behind when a message is missed. A versioned full snapshot replaces the prior set atomically, so absence in the accepted snapshot means absence locally.
-
-### Output intent is not actuation
-
-An allowed access decision can prepare a bounded output intent. The intent still carries mode, commissioning, expiry, and local gate state. Only a separate acknowledgement can establish that the controller accepted a request; neither record alone establishes physical movement.
-
-### The outbox owns delivery state
-
-Local events are persisted before upstream delivery. Stable message IDs make enqueue and acknowledgement repeat-safe, while pending records remain visible during a network interruption.
-
-## Failure behaviour
-
-| Condition | Result |
-| --- | --- |
-| Missing local snapshot | Deny: field path unavailable |
-| Unknown tag | Deny: unknown tag |
-| Inactive or past-due subscription | Deny: inactive subscription |
-| Repeat read inside lockout | Deny: repeat lockout |
-| Busy controller | Deny: system busy |
-| Expired allow decision | Suppress output intent |
-| Dry-run mode | Record intent; do not permit actuation |
-| Uncommissioned field path | Record suppressed intent |
-| Duplicate provider event | Acknowledge receipt; do not apply twice |
-| Older provider sequence | Preserve current state |
-| Repeated outbox acknowledgement | No state regression |
-
-## Verification approach
-
-The public reference model makes the highest-risk state controls executable. JSON fixtures are synthetic and schema-validated. Repository checks also cover assets, local links, and accidental inclusion of common secret or private-data forms.
-
-Platform screens and runtime readbacks establish the hosted and sandbox surfaces. They do not substitute for onsite physical acceptance.
-
-[Verification matrix](verification-matrix.md)
-
-## Current boundary
-
-The project owner has confirmed that the delivered system works as intended. The [current status record](current-status.md) supersedes the earlier commissioning-pending summary while retaining the distinction between owner confirmation, public reference tests and historical site evidence.
-
-[Publication boundary](publication-boundary.md)
+[Platform architecture](architecture.md) · [What the tests cover](verification-matrix.md) · [Delivery record](current-status.md)

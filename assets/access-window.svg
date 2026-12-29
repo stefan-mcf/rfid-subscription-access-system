@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 728 369" width="728" height="369" role="img" aria-labelledby="title desc">
+  <title id="title">Two time limits on the same RFID tag</title>
+  <desc id="desc">In the synthetic run, the initial decision allows program 2. Dry-run mode suppresses the output at two seconds. The decision expires at 15 seconds. A second read at 65 seconds falls inside the two-minute lockout.</desc>
+  <rect x=".5" y=".5" width="727" height="368" fill="#f1f3f3" stroke="#b3babb"/>
+  <g font-family="Helvetica Neue, Helvetica, Arial, sans-serif" fill="#121617" font-size="23">
+    <text x="36" y="35" font-weight="650" font-size="24" letter-spacing="-.5">One tag, two time limits</text>
+    <text x="692" y="34" text-anchor="end" font-family="SFMono-Regular, Consolas, monospace" font-size="17" font-weight="600" letter-spacing="1.3" fill="#354d59">SM SYSTEMS</text>
+    <path d="M36 51H692" stroke="#a2abad"/>
+    <text x="36" y="91" font-weight="600">Access decision</text>
+    <text x="692" y="91" text-anchor="end" fill="#354d59">Program 2 allowed for 15 seconds</text>
+    <rect x="40" y="109" width="648" height="25" fill="#d9e3e7"/>
+    <rect x="40" y="109" width="81" height="25" fill="#283c46"/>
+    <path d="M121 103V143M40 134V143M688 134V143" stroke="#354d59" stroke-width="2"/>
+    <g font-size="21" fill="#384345">
+      <text x="36" y="168">0 s</text>
+      <text x="121" y="168" text-anchor="middle" font-weight="600">15 s</text>
+      <text x="692" y="168" text-anchor="end">120 s</text>
+    </g>
+    <text x="36" y="209" font-weight="600">Repeat lockout</text>
+    <text x="692" y="209" text-anchor="end" fill="#354d59">Same tag blocked for 120 seconds</text>
+    <rect x="40" y="227" width="648" height="25" fill="#283c46"/>
+    <path d="M391 227V252" stroke="#fff" stroke-width="4"/>
+    <path d="M391 252V263M40 252V261M688 252V261" stroke="#354d59" stroke-width="2"/>
+    <g font-size="21" fill="#384345">
+      <text x="36" y="287">0 s</text>
+      <text x="391" y="287" text-anchor="middle" font-weight="600">65 s · Repeat denied</text>
+      <text x="692" y="287" text-anchor="end">120 s</text>
+    </g>
+    <path d="M36 307H692" stroke="#a2abad"/>
+    <text x="364" y="345" text-anchor="middle" font-weight="600">Dry run suppressed the first output at 2 seconds</text>
+  </g>
+</svg>

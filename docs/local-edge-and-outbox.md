@@ -1,47 +1,32 @@
-# Local-first edge and outbox
+# Local decisions and event delivery
 
-## Why the field path stays local
+The site has two different connections to manage. A lost controller connection blocks the output path. A lost connection to the hosted service delays event delivery. The deployed service keeps the current tag snapshot and pending messages in SQLite. The public model uses in-memory collections, so restarting it resets the state.
 
-RFID reader timing and controller acknowledgement cannot depend on a public cloud round trip. The hosted API owns durable commercial and operational records; the local edge uses SQLite for the current entitlement snapshot and outbox, and owns reader normalisation, repeat protection, intent persistence, and the PLC bridge.
+## Replacing the tag list
 
-## Full tag snapshot
+A reader can miss a deletion when it receives only changes. The next complete snapshot repairs that gap because every tag must appear in the replacement set to retain access.
 
-The edge accepts a complete, versioned snapshot rather than relying only on incremental tag changes.
+[TagSnapshotStore](../src/Rfid.ReferenceModel/TagSnapshotStore.cs) checks the full-snapshot flag and version, then builds a replacement dictionary. A duplicate tag stops the update before the current set changes. The [state tests](../tests/Rfid.ReferenceModel.Tests/StateControlTests.cs) check omission, a repeated or older version, a partial update and a duplicate tag.
 
-Acceptance rules:
+A locally cached entitlement still expires. The public engine rejects a missing or future snapshot, a future tag update and an expired entitlement. The deployed site also applies its own freshness and commissioning policy. The public model has no site-specific maximum offline duration.
 
-- the new version must be greater than the current version;
-- every tag ID in the incoming snapshot must be unique;
-- the complete snapshot is validated before state changes;
-- the replacement is atomic; and
-- a tag omitted from the accepted snapshot is removed locally.
+## Follow a message through the outbox
 
-The public [`TagSnapshotStore`](../src/Rfid.ReferenceModel/TagSnapshotStore.cs) demonstrates these semantics.
+Run `dotnet run --project src/Rfid.ReferenceModel -- --replay` and find `local_outbox`. The four messages use the decision ID as their `aggregate_ref`. Each has a separate message ID so the receiver can identify a retry.
 
-## Read-to-decision path
+| Observation | What it means |
+| :--- | :--- |
+| **Message 001** | The first decision is still pending after one simulated attempt. Its output intent was suppressed. |
+| **Message 002** | The simulated receiver acknowledges the denial one second after the event enters the outbox. This receipt says nothing about the controller. |
+| **Messages 003 and 004** | The repeat denial and the unavailable field connection remain pending. |
+| **Duplicate delivery** | Enqueueing an existing ID returns false. A second acknowledgement preserves the timestamp of the first. The tests also reject an acknowledgement before message creation. |
 
-1. The reader adapter emits a normalised tag ID, timestamp, correlation ID, and monotonic sequence.
-2. The edge checks that a current snapshot and field path are available.
-3. The access decision evaluates tag assignment, subscription state and expiry, busy state, and repeat lockout.
-4. A short-lived allow response includes a wash program; a deny response includes a stable reason.
-5. The decision is persisted locally before upstream delivery.
-6. Only an allowed, unexpired result can enter output-intent planning.
+The [validator](../scripts/validate-public-repository.mjs) recomputes `payload_sha256` over each compact UTF-8 decision in the property order emitted by the CLI. UTC timestamps in those bytes use `+00:00`. The comparison with the [expected decisions](../examples/decisions.json) treats that offset and `Z` as equivalent.
 
-## Local outbox
+## Recovery scope
 
-Every outbound local event has a stable message ID, aggregate reference, sequence, payload digest, creation time, delivery-attempt count, and acknowledgement state.
+The deployed design persists an event before delivery. A matching receipt marks it acknowledged. A network interruption leaves it pending for retry, and an exhausted retry budget can move it to a dead letter queue. The [outbox contract](../contracts/local-outbox.schema.json) describes all three states.
 
-```mermaid
-stateDiagram-v2
-    [*] --> Pending: persist before send
-    Pending --> Pending: delivery retry
-    Pending --> Acknowledged: matching acknowledgement
-    Pending --> DeadLetter: bounded retry policy
-    Acknowledged --> Acknowledged: repeated acknowledgement
-```
+The [reference outbox](../src/Rfid.ReferenceModel/LocalOutbox.cs) implements pending and acknowledged states only. Its tests cover message identity and acknowledgement order. Testing transport retries, durable recovery after a restart or controller behaviour requires the corresponding runtime.
 
-The message remains pending across a network interruption. Re-enqueueing the same ID does not duplicate it, and acknowledging an already acknowledged message does not regress state.
-
-## Offline boundary
-
-Local state supports deterministic fail-closed decisions and durable event capture. It does not create a permanent offline commercial authority. Snapshot freshness, commissioning mode, and policy determine whether an offline path can do anything beyond record a denied or dry-run result.
+[Architecture](architecture.md) · [Verification matrix](verification-matrix.md)

@@ -20,6 +20,10 @@ const requiredFiles = [
   "verification/claim-matrix.json",
   ".github/workflows/validate.yml",
   "docs/case-study.md",
+  "docs/current-status.md",
+  "docs/evidence.md",
+  "assets/access-window.svg",
+  "assets/platform-flow.svg",
   "docs/architecture.md",
   "docs/customer-account-security.md",
   "docs/subscription-reconciliation.md",
@@ -144,6 +148,7 @@ for (const item of subscriptionChanges.cases) {
   assert(new Date(item.recorded_at) >= new Date(item.effective_at), `${item.event_id} was recorded before it became effective`);
 }
 const subscriptionSequences = subscriptionChanges.cases.map((item) => item.event_sequence);
+assert.equal(new Set(subscriptionSequences).size, subscriptionSequences.length, "Duplicate subscription sequence");
 assert.deepEqual(subscriptionSequences, [...subscriptionSequences].sort((left, right) => left - right), "Subscription events must be ordered in the fixture");
 
 const rfidReads = await readJson("examples/rfid-reads.json");
@@ -161,12 +166,72 @@ const washEvents = await readJson("examples/wash-events.json");
 const eventsByCorrelation = Map.groupBy(washEvents.cases, (item) => item.correlation_id);
 for (const [correlationId, events] of eventsByCorrelation) {
   const sequences = events.map((item) => item.sequence);
+  assert.equal(new Set(sequences).size, sequences.length, `${correlationId} has duplicate event sequences`);
   assert.deepEqual(sequences, [...sequences].sort((left, right) => left - right), `${correlationId} has out-of-order event sequences`);
 }
 
 const outputIntents = await readJson("examples/output-intents.json");
 for (const intent of outputIntents.cases) {
   assert(new Date(intent.expires_at) >= new Date(intent.requested_at), `${intent.intent_id} expires before it was requested`);
+}
+
+const decisions = (await readJson("examples/decisions.json")).cases;
+const messages = (await readJson("examples/local-outbox.json")).cases;
+const correlations = decisions.map((decision) => decision.correlation_id);
+assert.deepEqual(rfidReads.cases.map((read) => read.correlation_id), correlations, "Read and decision IDs differ");
+assert.deepEqual(outputIntents.cases.map((intent) => intent.correlation_id), correlations, "Intent and decision IDs differ");
+assert.deepEqual(messages.map((message) => message.aggregate_ref), correlations, "Outbox and decision IDs differ");
+for (const [index, decision] of decisions.entries()) {
+  const read = rfidReads.cases[index];
+  const intent = outputIntents.cases[index];
+  const message = messages[index];
+  assert.equal(read.tag_id, decision.tag_id);
+  assert.equal(read.observed_at, decision.decided_at);
+  assert.equal(intent.wash_program, decision.wash_program, "Intent program differs from decision");
+  assert.equal(intent.mode, "dry_run");
+  assert.equal(intent.actuation_permitted, false);
+  assert.equal(intent.reason, decision.decision === "allow" ? "dry_run_only" : "decision_not_allowed");
+  assert.equal(intent.expires_at, decision.valid_until ?? intent.requested_at);
+  assert(Date.parse(intent.requested_at) >= Date.parse(decision.decided_at));
+  assert(!decision.valid_until || Date.parse(intent.requested_at) < Date.parse(decision.valid_until));
+  assert(!message.acknowledged_at || Date.parse(message.acknowledged_at) >= Date.parse(message.created_at));
+  assert(index === 0 || message.sequence > messages[index - 1].sequence, "Outbox sequence must increase");
+}
+assert.deepEqual([...eventsByCorrelation.keys()], [correlations[0]], "Wash trace must follow the first decision");
+assert.deepEqual(washEvents.cases.map((event) => [event.event_type, event.outcome]), [
+  ["tag_read", null],
+  ["decision_issued", decisions[0].decision],
+  ["command_rejected", outputIntents.cases[0].reason]
+]);
+
+// Compare independent expected records with the built CLI, including IDs and timestamps.
+if (process.argv.includes("--replay")) {
+  const { execFileSync } = await import("node:child_process");
+  const run = (...args) => execFileSync("dotnet", [
+    "run", "--project", "src/Rfid.ReferenceModel", "-c", "Release", "--no-build", "--", ...args
+  ], { cwd: repositoryRoot, encoding: "utf8" });
+  const output = run("--replay");
+  assert.equal(run("--replay"), output, "Replay must be deterministic");
+  const replay = JSON.parse(output);
+  const normaliseUtc = (text) => JSON.parse(text, (_, value) =>
+    typeof value === "string" && value.endsWith("+00:00") ? value.replace(/\+00:00$/, "Z") : value);
+  const normalised = normaliseUtc(output);
+  assert.equal(Object.keys(replay).length, requiredSchemas.length);
+  for (const file of exampleFiles) {
+    const key = path.basename(file, ".json").replaceAll("-", "_");
+    const fixture = await readJson(file);
+    const validate = schemaValidators.get(fixture.schema);
+    for (const record of replay[key]) {
+      assert(validate(record), `${key} failed schema validation: ${ajv.errorsText(validate.errors)}`);
+    }
+    assert.deepEqual(normalised[key], fixture.cases, `CLI does not match ${file}`);
+  }
+  for (const [index, decision] of replay.decisions.entries()) {
+    const digest = createHash("sha256").update(JSON.stringify(decision)).digest("hex");
+    assert.equal(digest, messages[index].payload_sha256, "Outbox digest differs from decision payload");
+  }
+  assert.deepEqual(normaliseUtc(run()), { decision: decisions[0], output_intent: outputIntents.cases[0] });
+  console.log(`Verified the default demo and two identical replays across ${exampleFiles.length} contracts.`);
 }
 
 const claimMatrix = await readJson("verification/claim-matrix.json");
@@ -245,7 +310,14 @@ for (const relativePath of assetFiles) {
   assert(allMarkdown.includes(relativePath.replaceAll(path.sep, "/")), `${relativePath} is not referenced by README or docs`);
 }
 
-const textExtensions = new Set([".md", ".json", ".mjs", ".cs", ".csproj", ".yml", ".yaml"]);
+for (const file of ["assets/access-window.svg", "assets/platform-flow.svg"]) {
+  const svg = await readUtf8(file);
+  assert(allMarkdown.includes(file), `Missing figure reference for ${file}`);
+  assert(svg.includes('<title id="title">') && svg.includes('<desc id="desc">'), `Missing description in ${file}`);
+  assert(!/<script|<foreignObject|\shref=|\son\w+=/i.test(svg), `Unexpected active content in ${file}`);
+}
+
+const textExtensions = new Set([".svg", ".md", ".json", ".mjs", ".cs", ".csproj", ".yml", ".yaml"]);
 const textFiles = (await listFilesRecursively("."))
   .filter((relativePath) => textExtensions.has(path.extname(relativePath)) || ["README.md", "package.json"].includes(relativePath));
 

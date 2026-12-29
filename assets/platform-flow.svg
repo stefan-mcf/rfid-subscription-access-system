@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 728 471" width="728" height="471" role="img" aria-labelledby="title desc">
+  <title id="title">Subscription updates and site decisions</title>
+  <desc id="desc">Signed sandbox events update the vehicle subscription in Aurora. The site receives a full tag snapshot. A local read leads to a decision and an output check. The local outbox sends events back to the hosted service. Controller acknowledgement is a separate record.</desc>
+  <rect x=".5" y=".5" width="727" height="470" fill="#f1f3f3" stroke="#b3babb"/>
+  <g font-family="Helvetica Neue, Helvetica, Arial, sans-serif" fill="#121617" font-size="23">
+    <text x="36" y="35" font-weight="650" font-size="24" letter-spacing="-.5">Subscription and site controls</text>
+    <text x="692" y="34" text-anchor="end" font-family="SFMono-Regular, Consolas, monospace" font-size="17" font-weight="600" letter-spacing="1.3" fill="#354d59">SM SYSTEMS</text>
+    <path d="M36 51H692" stroke="#a2abad"/>
+    <g text-anchor="middle">
+      <rect x="36" y="72" width="656" height="93" fill="#283c46"/>
+      <g fill="#fff" font-weight="600">
+        <text x="136" y="110">Stripe sandbox</text>
+        <text x="364" y="110">Subscription</text>
+        <text x="592" y="110">Aurora</text>
+      </g>
+      <g fill="#e3ecee" font-size="21">
+        <text x="136" y="140">Signed events</text>
+        <text x="364" y="140">Ordered updates</text>
+        <text x="592" y="140">Vehicle state</text>
+      </g>
+      <path d="M222 119H258M249 111L258 119L249 127M470 119H506M497 111L506 119L497 127" fill="none" stroke="#e3ecee" stroke-width="2.5"/>
+      <path d="M322 165V210H116V253M107 244L116 253L125 244M612 253V210H406V165M397 174L406 165L415 174" fill="none" stroke="#354d59" stroke-width="2.5"/>
+      <g fill="#354d59" font-size="21">
+        <text x="215" y="200">Full tag snapshot</text>
+        <text x="510" y="238">Outbox events</text>
+      </g>
+      <rect x="36" y="254" width="656" height="93" fill="#d9e3e7"/>
+      <g font-weight="600">
+        <text x="136" y="292">Local edge</text>
+        <text x="364" y="292">Decision</text>
+        <text x="592" y="292">Output intent</text>
+      </g>
+      <g fill="#384345" font-size="21">
+        <text x="136" y="322">Reader and tags</text>
+        <text x="364" y="322">Allow or deny</text>
+        <text x="592" y="322">Mode and expiry</text>
+      </g>
+      <path d="M222 301H258M249 293L258 301L249 309M470 301H506M497 293L506 301L497 309" fill="none" stroke="#354d59" stroke-width="2.5"/>
+      <path d="M36 372H692" stroke="#a2abad"/>
+      <text x="364" y="408" font-weight="600">The controller reports its own acknowledgement.</text>
+      <text x="364" y="439" font-size="21" fill="#384345">The public replay stops at a suppressed intent.</text>
+    </g>
+  </g>
+</svg>

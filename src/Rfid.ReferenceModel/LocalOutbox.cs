@@ -19,7 +19,10 @@ public sealed record OutboxMessage(
     long Sequence,
     DateTimeOffset CreatedAt,
     OutboxState State,
-    DateTimeOffset? AcknowledgedAt);
+    DateTimeOffset? AcknowledgedAt,
+    string MessageType,
+    string PayloadSha256,
+    int DeliveryAttempts);
 
 public sealed class LocalOutbox
 {
@@ -43,6 +46,11 @@ public sealed class LocalOutbox
         if (message.State == OutboxState.Acknowledged)
         {
             return OutboxAcknowledgeResult.AlreadyAcknowledged;
+        }
+
+        if (acknowledgedAt < message.CreatedAt)
+        {
+            throw new ArgumentOutOfRangeException(nameof(acknowledgedAt));
         }
 
         _messages[messageId] = message with

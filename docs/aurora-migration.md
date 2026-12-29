@@ -1,37 +1,27 @@
-# Aurora Serverless migration
+# Moving PostgreSQL to Aurora Serverless v2
 
-## Objective
+The original RDS instance had no connections for **152 of 168 observed hours**. The service needed to retain private database access, backups and the existing application behaviour. Moving to Aurora introduced a trade-off. Idle capacity could drop to zero, but the first request after a pause had to wait for the database.
 
-Move the hosted PostgreSQL workload from fixed RDS compute to a request-driven, private Aurora Serverless v2 cluster without changing application behaviour or weakening recovery controls.
+## Cutover and acceptance
 
-## Migration sequence
+The migration began with an inventory of application connections and database extensions, followed by a source backup. The move to a private PostgreSQL-compatible cluster included a schema and data transfer, followed by record-count checks before the application switched connections. The existing App Runner service stayed in place.
 
-1. Inventory application connection points and database extensions.
-2. Create a backup of the source database.
-3. Provision a private Aurora PostgreSQL-compatible target.
-4. Restore or migrate schema and data through the controlled path.
-5. compare table and record counts;
-6. update the application connection boundary;
-7. run application read and write checks;
-8. observe idle and resumed runtime behaviour;
-9. confirm backup and deletion controls; and
-10. retire the former fixed instance only after acceptance.
+| Check | Recorded observation |
+| :--- | :--- |
+| **Data** | 2,515 event records matched across the migration. |
+| **Application** | 284 of 284 application checks and 20 of 20 broker checks passed. Hosted reads and writes completed. |
+| **Recovery** | The source backup preceded retirement. The target retained private networking, storage encryption and deletion protection. |
+| **Idle** | The cluster used a range of 0 to 1 Aurora capacity units (ACUs) with a 300-second auto-pause interval. Idle capacity reached 0 ACUs. |
+| **Resume** | After retirement of the original RDS instance, the recorded cold resume took 15.65 seconds. |
 
-## Acceptance checks
+![Recorded RDS and Aurora configurations, record counts, application and broker results, idle capacity and cold resume.](../assets/09-aurora-serverless-database-migration.png)
 
-| Check | Accepted observation |
-| --- | --- |
-| Engine and status | Aurora PostgreSQL-compatible cluster available |
-| Network | Private database boundary retained |
-| Data | Record-count parity across the migration boundary |
-| Application | Hosted read and write paths completed |
-| Idle behaviour | Zero ACU observed while idle |
-| Resume behaviour | Application recovered after idle and former-instance retirement |
-| Recovery | Backup created before retirement |
-| Protection | Storage encryption and deletion protection retained |
+*Historical migration summary. The public .NET demo runs without AWS and cannot repeat these checks.*
 
-## Claim boundary
+## Implications for the site
 
-These observations establish migration completeness and the tested runtime state. They do not establish a fixed future bill, guaranteed latency under every load, or long-term savings. Cost and performance require observation over the actual workload.
+The [site service](local-edge-and-outbox.md) keeps its current tag snapshot and pending events locally. A database cold start can delay upstream delivery without consuming the local decision window.
 
-No account number, resource ARN, endpoint, secret, security-group identifier, subnet, or connection string is published here.
+The acceptance run establishes one observed resume time. Estimating latency across different traffic patterns or any long-term savings requires additional workload and billing history.
+
+[Platform architecture](architecture.md) · [Evidence index](evidence.md)

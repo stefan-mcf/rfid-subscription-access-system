@@ -77,8 +77,58 @@ public sealed class AccessDecisionEngineTests
         Assert.Equal(Now.AddSeconds(15), decision.ValidUntil);
     }
 
+    [Fact]
+    public void Unavailable_field_path_overrides_an_active_tag()
+    {
+        var context = Context() with { FieldPathAvailable = false };
+        var decision = AccessDecisionEngine.Evaluate(Read("A1B2C3D4"), Snapshot(), context);
+
+        Assert.Equal(AccessReasons.FieldPathUnavailable, decision.Reason);
+        Assert.Null(decision.WashProgram);
+    }
+
+    [Fact]
+    public void Inconsistent_snapshots_cannot_grant_access()
+    {
+        var snapshot = Snapshot();
+        var tag = Assert.Single(snapshot.Tags);
+        foreach (var invalid in new[]
+        {
+            snapshot with { FullSnapshot = false },
+            snapshot with { CapturedAt = Now.AddSeconds(1) },
+            snapshot with { Tags = [tag, tag] },
+            snapshot with { Tags = [tag with { UpdatedAt = Now }] },
+            snapshot with { Tags = [tag with { WashProgram = 4 }] }
+        })
+        {
+            var decision = AccessDecisionEngine.Evaluate(Read(tag.TagId), invalid, Context());
+            Assert.Equal(AccessOutcome.Deny, decision.Decision);
+            Assert.Null(decision.ValidUntil);
+        }
+    }
+
+    [Fact]
+    public void A_decision_cannot_outlast_its_entitlement()
+    {
+        var snapshot = Snapshot(accessValidUntil: Now.AddSeconds(3));
+        var read = Read("A1B2C3D4");
+        var decision = AccessDecisionEngine.Evaluate(read, snapshot, Context());
+
+        Assert.Equal(Now.AddSeconds(3), decision.ValidUntil);
+        var atExpiry = read with { ObservedAt = Now.AddSeconds(3) };
+        Assert.Equal(AccessOutcome.Deny, AccessDecisionEngine.Evaluate(atExpiry, snapshot, Context()).Decision);
+    }
+
+    [Fact]
+    public void A_new_read_is_eligible_at_the_lockout_boundary()
+    {
+        var last = new Dictionary<string, DateTimeOffset> { ["A1B2C3D4"] = Now.AddMinutes(-2) };
+        var decision = AccessDecisionEngine.Evaluate(Read("A1B2C3D4"), Snapshot(), Context(lastAllowedReads: last));
+        Assert.Equal(AccessOutcome.Allow, decision.Decision);
+    }
+
     private static RfidRead Read(string tagId) =>
-        new("demo-read-001", "demo-decision-001", tagId, Now, 4101);
+        new("demo-read-001", "demo-decision-001", tagId, Now, 4101, "reader-demo-entry-lane", -48);
 
     private static TagSnapshot Snapshot(
         SubscriptionState state = SubscriptionState.Active,
@@ -88,7 +138,8 @@ public sealed class AccessDecisionEngineTests
             "demo-snapshot-0042",
             42,
             Now.AddSeconds(-15),
-            [new TagEntitlement(tagId, "vehicle-demo-hatch", state, 2, accessValidUntil ?? Now.AddDays(30), Now.AddSeconds(-30))]);
+            [new TagEntitlement(tagId, "vehicle-demo-hatch", state, 2, accessValidUntil ?? Now.AddDays(30), Now.AddSeconds(-30))],
+            FullSnapshot: true);
 
     private static DecisionContext Context(
         bool controllerBusy = false,

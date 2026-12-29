@@ -17,15 +17,39 @@
     },
     {
       "intent_id": "demo-intent-002",
-      "correlation_id": "demo-decision-004",
-      "wash_program": 1,
-      "requested_at": "2026-07-30T02:02:01Z",
-      "expires_at": "2026-07-30T02:02:15Z",
-      "mode": "live",
+      "correlation_id": "demo-decision-002",
+      "wash_program": null,
+      "requested_at": "2026-07-30T02:01:02Z",
+      "expires_at": "2026-07-30T02:01:02Z",
+      "mode": "dry_run",
       "field_commissioned": false,
       "actuation_permitted": false,
       "status": "suppressed",
-      "reason": "field_not_commissioned"
+      "reason": "decision_not_allowed"
+    },
+    {
+      "intent_id": "demo-intent-003",
+      "correlation_id": "demo-decision-003",
+      "wash_program": null,
+      "requested_at": "2026-07-30T02:01:07Z",
+      "expires_at": "2026-07-30T02:01:07Z",
+      "mode": "dry_run",
+      "field_commissioned": false,
+      "actuation_permitted": false,
+      "status": "suppressed",
+      "reason": "decision_not_allowed"
+    },
+    {
+      "intent_id": "demo-intent-004",
+      "correlation_id": "demo-decision-004",
+      "wash_program": null,
+      "requested_at": "2026-07-30T02:02:02Z",
+      "expires_at": "2026-07-30T02:02:02Z",
+      "mode": "dry_run",
+      "field_commissioned": false,
+      "actuation_permitted": false,
+      "status": "suppressed",
+      "reason": "decision_not_allowed"
     }
   ]
 }

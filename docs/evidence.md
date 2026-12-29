@@ -1,15 +1,21 @@
-# Evidence index
+# Application and migration evidence
 
-Historical public interface, system and migration frames. They combine diagrams and sanitized interface captures; they are distinct from the [current owner-confirmed delivery status](current-status.md) and do not constitute a new hardware acceptance run.
+These nine records come from the original project. The [asset manifest](../assets/manifest.json) lists each file’s dimensions and SHA-256 digest. The synthetic [CLI replay](../README.md#run-the-synthetic-demo) has its own inputs and expected results.
 
-- [Customer, subscription, access, edge, operator, and field layers](../assets/01-subscription-to-access-decision.png)
-- [Operator and edge access results with customer context and runtime state](../assets/06-operator-and-edge-access-decisions.png)
-- [Controlled tag assignment and customer claim lookup](../assets/07-tag-assignment-and-claim-lookup.png)
-- [Wash controls with outputs disabled at the field boundary](../assets/08-wash-controls-outputs-disabled.png)
-- [Vehicle and plan selection before checkout](../assets/02-vehicle-plan-selection.png)
-- [Vehicle details collected before provider checkout](../assets/03-vehicle-details-before-checkout.png)
-- [Customer account with explicit plan, vehicle, billing, and access states](../assets/04-customer-account-and-access-state.png)
-- [Stripe sandbox subscription beside the ordered reconciliation path](../assets/05-stripe-sandbox-billing-state.png)
-- [Database topology before and after the Aurora Serverless migration](../assets/09-aurora-serverless-database-migration.png)
+| Historical record | What to inspect |
+| :--- | :--- |
+| [System overview](../assets/01-subscription-to-access-decision.png) | Where the customer, billing, access and field systems exchange information. |
+| [Plan selection](../assets/02-vehicle-plan-selection.png) | The link between a vehicle and its plan. |
+| [Vehicle details](../assets/03-vehicle-details-before-checkout.png) | Which details the customer supplies before checkout. |
+| [Customer account](../assets/04-customer-account-and-access-state.png) | The separate payment, vehicle and tag states. |
+| [Stripe sandbox](../assets/05-stripe-sandbox-billing-state.png) | The test subscription and reconciliation sequence. The amount is a temporary sandbox price. |
+| [Operator decisions](../assets/06-operator-and-edge-access-decisions.png) | The reason for each decision alongside site status. |
+| [Tag assignment](../assets/07-tag-assignment-and-claim-lookup.png) | Customer lookup and tag assignment in the operator application. |
+| [Wash controls](../assets/08-wash-controls-outputs-disabled.png) | The disabled output path. A dashboard state alone cannot establish a physical response. |
+| [Aurora migration](../assets/09-aurora-serverless-database-migration.png) | The original and replacement databases, run totals and resume time. |
 
-Original capture context and integrity are retained in [the asset manifest](../assets/manifest.json) and [case study](case-study.md). Current reference validation is documented in the [README](../README.md).
+## Original system overview
+
+![Historical overview of the customer, billing, RFID, operator and field components.](../assets/01-subscription-to-access-decision.png)
+
+[Delivery status](current-status.md) · [Engineering case study](case-study.md) · [Verification matrix](verification-matrix.md)

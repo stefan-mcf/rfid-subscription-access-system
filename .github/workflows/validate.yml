@@ -3,7 +3,7 @@ name: validate
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, "preview/**"]
 
 permissions:
   contents: read
@@ -18,14 +18,21 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      - run: npm audit --audit-level=high
       - run: npm run validate
 
   reference-model:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 10.0.x
       - run: dotnet restore Rfid.SubscriptionAccess.Reference.slnx
       - run: dotnet test Rfid.SubscriptionAccess.Reference.slnx --configuration Release --no-restore
+      - run: npm run validate -- --replay

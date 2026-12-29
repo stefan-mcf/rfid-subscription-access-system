@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace Rfid.ReferenceModel;
 
 public enum SubscriptionState
@@ -7,7 +9,8 @@ public enum SubscriptionState
     PastDue,
     Paused,
     Cancelled,
-    Incomplete
+    Incomplete,
+    Inactive
 }
 
 public enum EventApplyResult
@@ -19,9 +22,13 @@ public enum EventApplyResult
 
 public sealed record SubscriptionEvent(
     string EventId,
-    long Sequence,
+    [property: JsonPropertyName("event_sequence")] long Sequence,
     SubscriptionState State,
-    DateTimeOffset EffectiveAt);
+    DateTimeOffset EffectiveAt,
+    string ProviderEventRef,
+    string AccountRef,
+    string VehicleRef,
+    DateTimeOffset RecordedAt);
 
 public sealed class SubscriptionProjection
 {

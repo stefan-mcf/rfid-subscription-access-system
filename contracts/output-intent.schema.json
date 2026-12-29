@@ -71,7 +71,20 @@
         "properties": {
           "actuation_permitted": { "const": false },
           "status": { "const": "suppressed" },
-          "reason": { "const": "dry_run_only" }
+          "reason": { "enum": ["dry_run_only", "decision_not_allowed", "decision_expired"] }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "reason": { "const": "decision_not_allowed" } } },
+      "then": { "properties": { "wash_program": { "type": "null" } } }
+    },
+    {
+      "if": { "properties": { "reason": { "enum": ["decision_not_allowed", "decision_expired", "dry_run_only", "field_not_commissioned"] } } },
+      "then": {
+        "properties": {
+          "actuation_permitted": { "const": false },
+          "status": { "const": "suppressed" }
         }
       }
     },

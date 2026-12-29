@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace Rfid.ReferenceModel;
 
 public enum AccessOutcome
@@ -21,7 +23,9 @@ public sealed record RfidRead(
     string CorrelationId,
     string TagId,
     DateTimeOffset ObservedAt,
-    long MonotonicSequence);
+    long MonotonicSequence,
+    string ReaderRef,
+    int? SignalStrengthDbm);
 
 public sealed record TagEntitlement(
     string TagId,
@@ -33,9 +37,10 @@ public sealed record TagEntitlement(
 
 public sealed record TagSnapshot(
     string SnapshotId,
-    long Version,
+    [property: JsonPropertyName("snapshot_version")] long Version,
     DateTimeOffset CapturedAt,
-    IReadOnlyCollection<TagEntitlement> Tags);
+    IReadOnlyCollection<TagEntitlement> Tags,
+    bool FullSnapshot);
 
 public sealed record DecisionContext(
     bool FieldPathAvailable,
@@ -59,12 +64,8 @@ public static class AccessDecisionEngine
         TagSnapshot? snapshot,
         DecisionContext context)
     {
-        if (snapshot is null)
-        {
-            return Deny(read, AccessReasons.FieldPathUnavailable);
-        }
-
-        if (!context.FieldPathAvailable)
+        if (snapshot is null || !snapshot.FullSnapshot || snapshot.CapturedAt > read.ObservedAt ||
+            !context.FieldPathAvailable)
         {
             return Deny(read, AccessReasons.FieldPathUnavailable);
         }
@@ -74,12 +75,17 @@ public static class AccessDecisionEngine
             return Deny(read, AccessReasons.SystemBusy);
         }
 
-        var entitlement = snapshot.Tags.SingleOrDefault(tag =>
-            string.Equals(tag.TagId, read.TagId, StringComparison.Ordinal));
-
-        if (entitlement is null)
+        var matches = snapshot.Tags.Where(tag => tag.TagId == read.TagId).Take(2).ToArray();
+        if (matches.Length == 0)
         {
             return Deny(read, AccessReasons.UnknownTag);
+        }
+
+        var entitlement = matches[0];
+        if (matches.Length != 1 || entitlement.WashProgram is < 1 or > 3 ||
+            entitlement.UpdatedAt > snapshot.CapturedAt)
+        {
+            return Deny(read, AccessReasons.FieldPathUnavailable);
         }
 
         if (entitlement.SubscriptionState != SubscriptionState.Active ||
@@ -94,13 +100,14 @@ public static class AccessDecisionEngine
             return Deny(read, AccessReasons.RepeatLockout);
         }
 
+        var deadline = read.ObservedAt.AddSeconds(15);
         return new AccessDecision(
             read.CorrelationId,
             read.TagId,
             AccessOutcome.Allow,
             AccessReasons.ActiveSubscription,
             entitlement.WashProgram,
-            read.ObservedAt.AddSeconds(15),
+            entitlement.AccessValidUntil < deadline ? entitlement.AccessValidUntil : deadline,
             read.ObservedAt);
     }
 

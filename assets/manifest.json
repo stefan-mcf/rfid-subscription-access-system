@@ -73,6 +73,14 @@
       "width": 1280,
       "height": 960,
       "sha256": "e15a6b8f08d4fd72c51b40c3bd16635c13a842a53788fbebfdb512b444dde4fe"
+    },
+    {
+      "sequence": 10,
+      "file": "operator-dashboard.png",
+      "lane": "operator",
+      "width": 2048,
+      "height": 1060,
+      "sha256": "6aeeba11595ea9000ad23e0d962fdcffdb6968e35c8b384eabdb646e866053e5"
     }
   ]
 }

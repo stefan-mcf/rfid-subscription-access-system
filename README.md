@@ -57,7 +57,7 @@ Each local decision creates an [outbox entry](docs/local-edge-and-outbox.md#sqli
 
 The site sends an outbound status report with reader health, controller readiness and completed commands. The hosted API can return queued requests in its response. In one [recorded fault](docs/case-study.md#controller-availability), those reports continued while the OPC UA client could no longer read the required controller variables. The dashboard showed the site online and wash output unavailable.
 
-![Operator dashboard showing an approved scan, the subscription tier, recent events and API and database status.](assets/06-operator-and-edge-access-decisions.png)
+![RFID operator dashboard showing an approved Premium scan, a denied scan and the status of the API and database.](assets/operator-dashboard.png)
 
 *This archived dashboard shows an approval for an active Premium plan and a denial for a registered tag without an active subscription. The [wash controls](assets/08-wash-controls-outputs-disabled.png) show Off mode with all four indicators off.*
 

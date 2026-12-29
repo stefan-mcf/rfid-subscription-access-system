@@ -12,7 +12,7 @@ The [controller diagram](../assets/controller-readback.svg) combines the recorde
 
 ## Application and database records
 
-The [asset manifest](../assets/manifest.json) lists dimensions and SHA-256 digests for the nine original PNG files. The [current architecture diagram](../assets/platform-flow.svg) and [synthetic replay timeline](../assets/access-window.svg) are separate illustrations.
+The [asset manifest](../assets/manifest.json) lists dimensions and SHA-256 digests for the nine original frames and the full-resolution dashboard capture. The [current architecture diagram](../assets/platform-flow.svg) and [synthetic replay timeline](../assets/access-window.svg) are separate illustrations.
 
 | Record | Contents |
 | :--- | :--- |
@@ -21,7 +21,7 @@ The [asset manifest](../assets/manifest.json) lists dimensions and SHA-256 diges
 | [Vehicle details](../assets/03-vehicle-details-before-checkout.png) | Which details the customer supplies before checkout. |
 | [Customer account](../assets/04-customer-account-and-access-state.png) | The separate payment, vehicle and tag states. |
 | [Stripe sandbox](../assets/05-stripe-sandbox-billing-state.png) | The test subscription and reconciliation sequence. The amount is a temporary sandbox price. |
-| [Operator decisions](../assets/06-operator-and-edge-access-decisions.png) | The reason for each decision alongside API and database status. |
+| [Operator dashboard](../assets/operator-dashboard.png) | The reason for each decision alongside API and database status. [Original presentation frame](../assets/06-operator-and-edge-access-decisions.png) |
 | [Tag assignment](../assets/07-tag-assignment-and-claim-lookup.png) | Customer lookup and tag assignment in the operator application. |
 | [Wash controls](../assets/08-wash-controls-outputs-disabled.png) | Off mode and four inactive output indicators. The dashboard alone cannot establish a physical response. |
 | [Aurora migration](../assets/09-aurora-serverless-database-migration.png) | The original and replacement databases, run totals and resume time. |

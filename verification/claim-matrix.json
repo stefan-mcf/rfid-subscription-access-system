@@ -90,6 +90,25 @@
       "basis": [
         "docs/publication-boundary.md"
       ]
+    },
+    {
+      "id": "RFID-011",
+      "statement": "On 17 June 2026, six synthetic site events had six matching pending SQLite outbox entries.",
+      "status": "demonstrated",
+      "basis": [
+        "docs/local-edge-and-outbox.md",
+        "docs/evidence.md"
+      ]
+    },
+    {
+      "id": "RFID-012",
+      "statement": "On 28 June 2026, the manual field run after the CODESYS change recorded a matching acknowledgement, activity on the selected wash output and all wash outputs off at the final check.",
+      "status": "demonstrated",
+      "basis": [
+        "docs/case-study.md",
+        "assets/controller-readback.svg",
+        "docs/field-safety-and-commissioning.md"
+      ]
     }
   ]
 }

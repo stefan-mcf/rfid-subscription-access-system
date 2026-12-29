@@ -1,44 +1,41 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 728 471" width="728" height="471" role="img" aria-labelledby="title desc">
-  <title id="title">Subscription updates and site decisions</title>
-  <desc id="desc">Signed sandbox events update the vehicle subscription in Aurora. The site receives a full tag snapshot. A local read leads to a decision and an output check. The local outbox sends events back to the hosted service. Controller acknowledgement is a separate record.</desc>
-  <rect x=".5" y=".5" width="727" height="470" fill="#f1f3f3" stroke="#b3babb"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 728 532" width="728" height="532" role="img" aria-labelledby="title desc">
+  <title id="title">How the RFID platform connects the wash bay to AWS</title>
+  <desc id="desc">The site service reads vehicle tags from an Ethernet reader. In local mode it checks SQLite. OPC UA carries requests and status between the edge and the CODESYS PLC. The AWS application supplies tag updates and queued requests. The edge reports health and results.</desc>
+  <rect x=".5" y=".5" width="727" height="531" fill="#f1f3f3" stroke="#b3babb"/>
   <g font-family="Helvetica Neue, Helvetica, Arial, sans-serif" fill="#121617" font-size="23">
-    <text x="36" y="35" font-weight="650" font-size="24" letter-spacing="-.5">Subscription and site controls</text>
+    <text x="36" y="35" font-weight="650" font-size="24" letter-spacing="-.5">RFID access and wash control</text>
     <text x="692" y="34" text-anchor="end" font-family="SFMono-Regular, Consolas, monospace" font-size="17" font-weight="600" letter-spacing="1.3" fill="#354d59">SM SYSTEMS</text>
     <path d="M36 51H692" stroke="#a2abad"/>
     <g text-anchor="middle">
-      <rect x="36" y="72" width="656" height="93" fill="#283c46"/>
-      <g fill="#fff" font-weight="600">
-        <text x="136" y="110">Stripe sandbox</text>
-        <text x="364" y="110">Subscription</text>
-        <text x="592" y="110">Aurora</text>
-      </g>
-      <g fill="#e3ecee" font-size="21">
-        <text x="136" y="140">Signed events</text>
-        <text x="364" y="140">Ordered updates</text>
-        <text x="592" y="140">Vehicle state</text>
-      </g>
-      <path d="M222 119H258M249 111L258 119L249 127M470 119H506M497 111L506 119L497 127" fill="none" stroke="#e3ecee" stroke-width="2.5"/>
-      <path d="M322 165V210H116V253M107 244L116 253L125 244M612 253V210H406V165M397 174L406 165L415 174" fill="none" stroke="#354d59" stroke-width="2.5"/>
-      <g fill="#354d59" font-size="21">
-        <text x="215" y="200">Full tag snapshot</text>
-        <text x="510" y="238">Outbox events</text>
-      </g>
-      <rect x="36" y="254" width="656" height="93" fill="#d9e3e7"/>
+      <rect x="36" y="71" width="656" height="88" fill="#d9e3e7"/>
+      <path d="M364 86V144" stroke="#a2abad"/>
       <g font-weight="600">
-        <text x="136" y="292">Local edge</text>
-        <text x="364" y="292">Decision</text>
-        <text x="592" y="292">Output intent</text>
+        <text x="200" y="106">RFID reader</text>
+        <text x="528" y="106">CODESYS PLC</text>
       </g>
       <g fill="#384345" font-size="21">
-        <text x="136" y="322">Reader and tags</text>
-        <text x="364" y="322">Allow or deny</text>
-        <text x="592" y="322">Mode and expiry</text>
+        <text x="200" y="135">Vehicle tag and antenna</text>
+        <text x="528" y="135">Program and timed output</text>
       </g>
-      <path d="M222 301H258M249 293L258 301L249 309M470 301H506M497 293L506 301L497 309" fill="none" stroke="#354d59" stroke-width="2.5"/>
-      <path d="M36 372H692" stroke="#a2abad"/>
-      <text x="364" y="408" font-weight="600">The controller reports its own acknowledgement.</text>
-      <text x="364" y="439" font-size="21" fill="#384345">The public replay stops at a suppressed intent.</text>
+      <path d="M70 159V222M62 213L70 222L78 213M658 159V222M650 168L658 159L666 168M650 213L658 222L666 213" stroke="#354d59" stroke-width="2.5" fill="none"/>
+      <g fill="#354d59" font-size="21">
+        <text x="210" y="198">Tag read over Ethernet</text>
+        <text x="505" y="198">OPC UA request and status</text>
+      </g>
+      <rect x="36" y="223" width="656" height="88" fill="#283c46"/>
+      <text x="364" y="259" fill="#fff" font-weight="600" font-size="25">On-site .NET service</text>
+      <text x="364" y="289" fill="#e3ecee" font-size="21">Local access checks, SQLite and command handling</text>
+      <path d="M70 312V376M62 321L70 312L78 321M658 312V376M650 367L658 376L666 367" stroke="#354d59" stroke-width="2.5" fill="none"/>
+      <g fill="#354d59" font-size="21">
+        <text x="224" y="350">Tag updates and requests</text>
+        <text x="514" y="350">Health and command results</text>
+      </g>
+      <rect x="36" y="377" width="656" height="77" fill="#d9e3e7"/>
+      <text x="364" y="408" font-weight="600">ASP.NET Core on AWS App Runner</text>
+      <text x="364" y="436" fill="#384345" font-size="21">Customer accounts and operator dashboard</text>
+      <path d="M364 454V478" stroke="#354d59" stroke-width="2.5"/>
+      <rect x="36" y="478" width="656" height="37" fill="#d9e3e7"/>
+      <text x="364" y="504" font-weight="600" font-size="21">Aurora PostgreSQL</text>
     </g>
   </g>
 </svg>

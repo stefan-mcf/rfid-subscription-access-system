@@ -1,45 +1,60 @@
-# A second read at the wash bay
+# Connecting RFID access to a CODESYS wash controller
 
-A driver can hold a valid subscription, receive an access approval and still see an idle wash bay. To explain that outcome, the operator needs to see which vehicle qualified, when the approval expired and what happened to the output request.
+A subscription determines which wash program a vehicle can use. The site still has to identify the vehicle in the bay, select the correct program and establish what the controller did with the request. The project joined those steps across an Ethernet RFID reader, an on-site .NET service, a CODESYS PLC and an operator dashboard hosted on AWS.
 
-The [public replay](../README.md#run-the-synthetic-demo) follows a synthetic vehicle through those checks. The application captures below come from the delivered project and use a separate set of records.
+The most revealing field test produced two different accounts of the same command. The .NET service recorded success. The PLC’s older control logic recorded an aborted pulse. Resolving that discrepancy required tracing the request through both programs.
 
-## Which vehicle qualifies?
+## Following one approval
 
-A customer can own several vehicles. Each has its own plan, payment state and tag assignment. The service checks [account ownership](customer-account-security.md) before creating a checkout session and resolves the billing customer on the server.
+The manual workflow starts with a live tag. When the operator approves a wash, the API checks that the current tag still matches the one presented for approval. It saves the output intent before making a command available to the site. A failed save stops the request there.
 
-![Historical customer view showing the plan, billing state and tag assignment for a vehicle.](../assets/04-customer-account-and-access-state.png)
-
-*An active subscription can still be waiting for a tag. The [operator lookup](../assets/07-tag-assignment-and-claim-lookup.png) handles that assignment separately.*
-
-The checkout redirect can arrive before a signed subscription event. The hosted service stores the event receipt and applies each transition in order. In the [synthetic history](../examples/subscription-state-changes.json), event 2 activates the vehicle. Replaying event 1 after that would send the vehicle back to checkout. The [projection test](../tests/Rfid.ReferenceModel.Tests/StateControlTests.cs) checks that the older event cannot do this.
-
-## Why the second read fails
-
-The first observation of `A1B2C3D4` matches an active vehicle in [snapshot 42](../examples/tag-snapshots.json). The reader sees the same tag again 65 seconds later. A decision that expires after 15 seconds cannot stop that second read by itself. The service remembers when it last approved the tag and checks a separate two-minute lockout.
-
-| Time in UTC | Record for the first tag |
+| Handoff | What the receiving component checks |
 | :--- | :--- |
-| **02:00:00** | [Decision 001](../examples/decisions.json) grants program 2. The lockout starts. |
-| **02:00:01** | The site queues the decision for delivery. Its [outbox message](../examples/local-outbox.json) remains pending in this run. |
-| **02:00:02** | [Intent 001](../examples/output-intents.json) records `dry_run_only`. The [event history](../examples/wash-events.json) ends with a simulated rejection. |
-| **02:00:15** | The decision expires. The planner rejects a request that arrives exactly at this time. |
-| **02:01:05** | The second read of the same tag produces `repeat_lockout`. The denial carries no program. |
+| **Operator to API** | Manual mode, the current vehicle, its program, the repeat lockout and readiness of the site service. |
+| **API to edge** | The site polls the hosted service. The response carries the queued request. A repeated command ID can return a cached result while the worker is running. |
+| **Edge to PLC** | The .NET worker reads controller state through OPC UA, checks for an existing request, active pulse, busy signal or fault, then submits a numbered program request. |
+| **PLC to edge** | The CODESYS function block reports which sequence it accepted or rejected. The worker checks for a response within a time limit and monitors the pulse and the selected output. |
+| **Edge to operator** | A later status report carries the result back to the dashboard. The command ID links it to the original approval. |
 
-Three details matter when investigating this case. The first decision remains an approval in the history. The dry run prevents a command. The pending message tells the operator that the upstream service has yet to acknowledge the event.
+The two identifiers serve different purposes. The application **command ID** follows the operator’s request across services. The **PLC sequence** lets the controller distinguish a new request from the same request held across multiple scans.
 
-![Historical operator controls showing wash outputs switched off.](../assets/08-wash-controls-outputs-disabled.png)
+## The fault in the first run
 
-*The operator view shows the output mode. A controller acknowledgement and an observed wash cycle have their own [acceptance checks](field-safety-and-commissioning.md).*
+On **28 June 2026**, the controller accepted a manually approved command. The requested output went active, the edge worker returned success and the rig reported busy. At the same time, the older RFID routine reported an abort.
 
-## When the connection drops
+An existing routine handled pulses for pending tag reads. The new wash function block also exposed its pulse through existing operator indicators. The older routine could see that shared state and apply its own busy or fault check to a pulse another routine had started.
 
-The fourth read belongs to a vehicle with a past-due subscription. In the replay, the field connection becomes unavailable at the same time. The local service checks connectivity first and returns `field_path_unavailable`. Correcting the billing state alone would leave the connection fault unresolved.
+### Changing the Structured Text logic
 
-The [outbox](local-edge-and-outbox.md) handles a separate failure. When delivery to the hosted service stalls, the site retains the event and retries with the same ID. The reference tests exercise repeated acknowledgement in memory. SQLite persistence belongs to the deployed service.
+The change restricted the older abort rule to its own pending read and its own pulse. While the wash function block controlled a pulse, the older routine could still display it without changing its outcome. The wash command retained its own program validation, timer and response state.
 
-## Why the database can pause
+This preserved the operator’s familiar indicators and gave each routine responsibility for the commands it started.
 
-The hosted PostgreSQL workload had long periods without connections. Moving to Aurora Serverless v2 allowed the database to pause at idle, with a delay on the next request. The [recorded cold resume](aurora-migration.md) took **15.65 seconds**. That observation illustrates the risk of putting a hosted database call inside a short-lived local decision.
+## Comparing the two manual runs
 
-[Platform architecture](architecture.md) · [What the tests cover](verification-matrix.md) · [Delivery record](current-status.md)
+| Observation | First run | After the change |
+| :--- | :--- | :--- |
+| **Operator approval** | Accepted | Accepted |
+| **Command ID and accepted sequence** | Matched | Matched |
+| **Selected wash output** | Seen active | Seen active |
+| **Other wash outputs** | No activity sampled | No activity sampled |
+| **Older RFID routine** | Reported an abort | No abort recorded |
+| **Final controller state** | Outputs off, rig busy | Outputs off, rig busy |
+
+![Manual field test with the selected output active in one sample and all outputs off in the final controller readback.](../assets/controller-readback.svg)
+
+The repeat run captured **79 OPC UA samples**. One sample showed the selected output active and the rig busy. The other wash outputs stayed off in all 79. The edge worker’s separate final readback confirmed that the pulse had ended and all wash outputs were off. The rig still reported busy, and the operator view showed that another approval was unavailable.
+
+The sample count describes the observation window. It cannot establish the exact pulse width. The controller signals establish which output was seen and how the software reported it. A completed mechanical wash cycle would require separate observation.
+
+## Why controller health needs its own check
+
+On **30 June 2026**, a later status check found the edge service online while the required CODESYS variables were unavailable over OPC UA. The application reported that the wash output was unavailable. A successful network heartbeat alone could have given the operator the wrong impression.
+
+The [field checks](field-safety-and-commissioning.md) separate reader presence, access, command readiness, acknowledgement and output observation. The [October delivery update](current-status.md) records the project owner’s later confirmation.
+
+## What can be reproduced publicly
+
+The [public demo](../README.md#run-the-synthetic-demo) stops at a suppressed output intent. It demonstrates why an eligible tag can leave the equipment idle, how a repeat read is denied and how a missing field connection affects the result. The controller program, site configuration and raw field traces remain private.
+
+[System architecture](architecture.md) · [Local event storage](local-edge-and-outbox.md) · [Evidence index](evidence.md)

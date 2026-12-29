@@ -6,9 +6,12 @@ The [claim matrix](../verification/claim-matrix.json) links each statement to th
 | :--- | :--- |
 | **Validated locally** | Access decisions, ordered event processing, complete tag replacement, repeat-safe acknowledgements and output suppression. See RFID-001, 002, 004, 005 and 006. |
 | **Demonstrated** | The [historical captures](evidence.md) show customer states, operator assignment and tag lookup. See RFID-003 and 007. |
+| **Demonstrated on site** | [Local SQLite writes](local-edge-and-outbox.md#checking-local-storage-on-the-controller) used synthetic inputs. The [manual field comparison](case-study.md) covers PLC acknowledgement and observed wash outputs. See RFID-011 and 012. |
 | **Validated at migration** | Data counts, hosted reads and writes, recovery settings, idle capacity and cold resume. See RFID-008. |
 | **Owner confirmed** | [Delivery status on 24 October 2026](current-status.md). No new hardware test accompanies this update. See RFID-009. |
 | **Excluded** | Live charging, approved pricing, client revenue and savings. See [publication scope](publication-boundary.md) and RFID-010. |
+
+The site observations summarise historical records. Repository checks verify their references and the presence of the diagrams. They cannot repeat the equipment test.
 
 ## Contract map
 

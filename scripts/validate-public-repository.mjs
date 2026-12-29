@@ -9,6 +9,8 @@ import addFormats from "ajv-formats";
 const scriptDirectory = path.dirname(fileURLToPath(import.meta.url));
 const repositoryRoot = path.resolve(scriptDirectory, "..");
 
+const requiredFigures = ["assets/access-window.svg", "assets/platform-flow.svg", "assets/controller-readback.svg"];
+
 const requiredFiles = [
   "README.md",
   "LICENSE",
@@ -22,8 +24,7 @@ const requiredFiles = [
   "docs/case-study.md",
   "docs/current-status.md",
   "docs/evidence.md",
-  "assets/access-window.svg",
-  "assets/platform-flow.svg",
+  ...requiredFigures,
   "docs/architecture.md",
   "docs/customer-account-security.md",
   "docs/subscription-reconciliation.md",
@@ -241,7 +242,7 @@ assert.deepEqual(
   ["validated", "demonstrated", "owner_confirmed", "excluded"],
   "Claim matrix status vocabulary changed"
 );
-assert(Array.isArray(claimMatrix.claims) && claimMatrix.claims.length >= 10, "Claim matrix needs at least ten bounded claims");
+assert(Array.isArray(claimMatrix.claims) && claimMatrix.claims.length >= 12, "Claim matrix needs at least twelve bounded claims");
 assert.equal(new Set(claimMatrix.claims.map((claim) => claim.id)).size, claimMatrix.claims.length, "Claim IDs must be unique");
 for (const claim of claimMatrix.claims) {
   assert(/^RFID-\d{3}$/.test(claim.id), `Invalid claim ID: ${claim.id}`);
@@ -310,7 +311,7 @@ for (const relativePath of assetFiles) {
   assert(allMarkdown.includes(relativePath.replaceAll(path.sep, "/")), `${relativePath} is not referenced by README or docs`);
 }
 
-for (const file of ["assets/access-window.svg", "assets/platform-flow.svg"]) {
+for (const file of requiredFigures) {
   const svg = await readUtf8(file);
   assert(allMarkdown.includes(file), `Missing figure reference for ${file}`);
   assert(svg.includes('<title id="title">') && svg.includes('<desc id="desc">'), `Missing description in ${file}`);
@@ -353,4 +354,4 @@ assert(sourceProject.includes("<TargetFramework>net10.0</TargetFramework>"), "Re
 assert(testProject.includes("<TargetFramework>net10.0</TargetFramework>"), "Reference tests must target .NET 10");
 assert(testProject.includes("../../src/Rfid.ReferenceModel/Rfid.ReferenceModel.csproj"), "Tests must reference the executable model");
 
-console.log(`Validated ${contractFiles.length} schemas, ${exampleFiles.length} fixture files, ${assetFiles.length} assets, and ${markdownFiles.length} Markdown files.`);
+console.log(`Validated ${contractFiles.length} schemas, ${exampleFiles.length} fixture files, ${assetFiles.length} PNGs, ${requiredFigures.length} diagrams, and ${markdownFiles.length} Markdown files.`);

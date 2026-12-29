@@ -1,37 +1,58 @@
-# Platform architecture
+# RFID edge and AWS architecture
 
-The **hosted service** reconciles accounts, vehicles and subscriptions. The **site service** decides what to do with a tag read using a local copy of the vehicle’s entitlement. Updates travel in both directions. A subscription change replaces local state, while the site sends the history of each decision back to the operator.
+The platform has two operating locations. The wash bay handles tag acquisition, local access checks and the controller interface. AWS hosts the customer and operator applications and stores account, vehicle and subscription records.
 
-![Signed sandbox events reach the subscription service. It sends a full snapshot to the site and receives events from the local outbox.](../assets/platform-flow.svg)
+![RFID and PLC connections to the on-site .NET service and the application on AWS App Runner with Aurora PostgreSQL.](../assets/platform-flow.svg)
 
-## From checkout to a local entitlement
+## Equipment and software at the bay
 
-| Component | Responsibility |
+| Component | Role |
 | :--- | :--- |
-| **Customer application** | Resolve the account from the verified session. Check vehicle ownership before opening Checkout or the Billing Portal. [Account controls](customer-account-security.md) |
-| **Stripe sandbox** | Supply signed subscription events. The browser can return from checkout while the application still has an earlier subscription state. [Billing capture](../assets/05-stripe-sandbox-billing-state.png) |
-| **Subscription API** | Verify delivery, deduplicate the provider reference and apply events in order. Persist the receipt and the current state. [Reconciliation](subscription-reconciliation.md) |
-| **Aurora PostgreSQL** | Store commercial records and the upstream history of tags, decisions and intents. [Database migration](aurora-migration.md) |
-| **Local snapshot** | Replace the complete set only after validating the incoming version and checking for duplicate tags. [State tests](../tests/Rfid.ReferenceModel.Tests/StateControlTests.cs) |
+| **Pepperl+Fuchs Ethernet RFID reader** | Reports the vehicle tag and available antenna information. A read identifies a tag. The access service resolves the corresponding vehicle and subscription. |
+| **Berghof MC-Pi Pro** | Provides the on-site computing environment for the .NET services and local SQLite state. The reader worker runs independently of the operator’s browser. |
+| **CODESYS runtime** | Runs the PLC logic in Structured Text. A function block validates a program request, manages the timed output and records the accepted or rejected sequence. |
+| **OPC UA interface** | Connects the .NET client to the controller. The client checks the status of individual reads and writes and exposes controller readiness independently of network health. |
 
-The synthetic example follows one vehicle. Event 2 changes its state from `pending_checkout` to `active`. Snapshot 42 contains that vehicle and a second vehicle with an overdue subscription. The [replay](../src/Rfid.ReferenceModel/Program.cs) checks that the active vehicle’s snapshot reflects the latest event before reading either tag.
+### How a reader observation enters the system
 
-## From the reader to the operator
+The project supports two ways to acquire a tag. These are alternative inputs. A direct connection to the reader can still use CODESYS later for wash control.
 
-1. The reader adapter assigns a correlation ID and a sequence number to the observation.
-2. The [access service](../src/Rfid.ReferenceModel/AccessDecisionEngine.cs) checks snapshot and field availability, controller state, tag, subscription expiry and repeat lockout, in that order.
-3. The site records the decision in the [outbox](local-edge-and-outbox.md). An unavailable upstream receiver leaves the message pending.
-4. The [output planner](../src/Rfid.ReferenceModel/OutputIntentPlanner.cs) checks the decision, program, request time, mode and commissioning state. The public replay always selects dry run.
-5. In the deployed system, the PLC bridge records an acknowledgement or rejection for a command. The operator can inspect the decision and command history separately. Confirming equipment movement requires [onsite observation](field-safety-and-commissioning.md).
+**Direct reader.** A .NET worker reads the device over Ethernet, normalises the identifier and attaches the reader, bay and observation time. It holds back repeated reports of the same tag and waits through a brief absence before treating the vehicle as gone. The worker sends the observation to the configured access API.
 
-## Failure behaviour
+**PLC acquisition.** A separate .NET bridge reads the controller’s pending, busy and fault states over OPC UA. When those checks permit a new observation, it stages the tag data and signals that a read is available. A duplicate filter prevents the same observation from being submitted twice. A failed OPC UA operation ends that attempt and the bridge reconnects.
 
-| Failure | Result |
+These checks handle reader noise. The [access lockout](../README.md#run-the-synthetic-demo) serves a different purpose. It prevents another approval for the same tag during the configured interval even if the reader sends a fresh observation.
+
+## Hosted accounts and site state
+
+Customer and operator requests reach the ASP.NET Core application through **Amazon CloudFront** and **AWS App Runner**. A private connection links the application to **Aurora PostgreSQL**. The reader and PLC use the site service to communicate with the application.
+
+1. The customer selects a vehicle and plan. The server checks [account ownership](customer-account-security.md) before opening the billing portal.
+2. The subscription service verifies signed events, ignores duplicates and applies changes in sequence. The [billing example](subscription-reconciliation.md) uses Stripe sandbox.
+3. An operator links a tag to the vehicle. Changes to assignments can trigger a refresh of the site register.
+4. The site retrieves the complete tag set. A SQLite transaction applies the update and deactivates tags omitted from the new set. A failed refresh leaves the last committed state in place.
+
+![Historical customer application with vehicle access, plan selection and billing controls.](../assets/04-customer-account-and-access-state.png)
+
+*The [operator lookup](../assets/07-tag-assignment-and-claim-lookup.png) connects the customer’s vehicle to a physical tag. A subscription can be active before a tag has been assigned.*
+
+## How the dashboard reaches the PLC
+
+The site starts an outbound request to the hosted API. Each heartbeat can report reader status, controller readiness, supported operations and results from earlier commands. The response can carry work queued by the operator. The browser has no direct connection to PLC variables.
+
+The site checks its local state again before passing a request to the PLC. A heartbeat can be recent even when the controller interface is unavailable. The [CODESYS case study](case-study.md) describes how the application detected that condition and how a manual approval was traced to a specific output.
+
+| Exchange | What a successful result means |
 | :--- | :--- |
-| **Payment event arrives twice** | Keep one transition. Older sequence numbers cannot roll back the current subscription. |
-| **A replacement snapshot omits a tag** | Remove its entitlement when the complete update takes effect. |
-| **Local field connection fails** | Deny access before looking up a subscription. A working cloud connection cannot restore the local path. |
-| **Upstream delivery stalls** | Keep the local record for retry. A retry delivers the event history without issuing the wash command again. |
-| **A request arrives at expiry** | Suppress the output. A request has to arrive strictly before the deadline. |
+| **Tag refresh** | The site has committed an updated register for local access decisions. |
+| **Edge heartbeat** | The hosted service has received a site status report. The next report can carry command results. |
+| **PLC acknowledgement** | The controller accepted a numbered request. Observing the selected output requires a separate check. |
+| **Outbox acknowledgement** | An upstream receiver has acknowledged an event. Saving a local event alone leaves delivery pending. |
 
-The [original system overview](../assets/01-subscription-to-access-decision.png) includes the customer and operator interfaces. The [verification matrix](verification-matrix.md) distinguishes executable checks from historical observations.
+## Operation during a network interruption
+
+In local mode, the access service consults SQLite and writes the event and its pending message in one transaction. It can evaluate a tag while the hosted database is unavailable. A site can only use the subscription changes it has received. Entitlement expiry and the site’s freshness policy still apply.
+
+A remote approval still needs connectivity to the hosted application. The offline storage check covered a local decision and event capture. It did not establish offline operation of the remote dashboard or automatic wash control.
+
+[SQLite and event delivery](local-edge-and-outbox.md) · [Controller checks](field-safety-and-commissioning.md) · [Database migration](aurora-migration.md)

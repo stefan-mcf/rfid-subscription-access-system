@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 728 367" width="728" height="367" role="img" aria-labelledby="title desc">
+  <title id="title">Controller observations during manual approval</title>
+  <desc id="desc">On 28 June 2026, the selected wash output went from off to on and returned to off. The other wash outputs stayed off in the samples. The rig was still busy at the final check. These are separate observations, not a timing measurement.</desc>
+  <rect x=".5" y=".5" width="727" height="366" fill="#f1f3f3" stroke="#b3babb"/>
+  <g font-family="Helvetica Neue, Helvetica, Arial, sans-serif" fill="#121617" font-size="23">
+    <text x="36" y="35" font-weight="650" font-size="24" letter-spacing="-.5">CODESYS output readback</text>
+    <text x="692" y="34" text-anchor="end" font-family="SFMono-Regular, Consolas, monospace" font-size="17" font-weight="600" letter-spacing="1.3" fill="#354d59">SM SYSTEMS</text>
+    <path d="M36 51H692" stroke="#a2abad"/>
+    <g font-size="21" fill="#384345">
+      <text x="36" y="86">Manual approval, 28 June 2026</text>
+      <text x="692" y="86" text-anchor="end">OPC UA</text>
+    </g>
+    <g font-weight="600" text-anchor="middle">
+      <rect x="280" y="106" width="136" height="45" fill="#d9e3e7"/>
+      <rect x="418" y="106" width="136" height="45" fill="#d9e3e7"/>
+      <rect x="556" y="106" width="136" height="45" fill="#d9e3e7"/>
+      <text x="348" y="136">Before</text>
+      <text x="486" y="136">Pulse</text>
+      <text x="624" y="136">Final</text>
+    </g>
+    <path d="M36 151H692M36 202H692M36 253H692M36 304H692" stroke="#a2abad"/>
+    <g font-size="22">
+      <text x="36" y="184" font-weight="600">Selected output</text>
+      <text x="36" y="235">Other wash outputs</text>
+      <text x="36" y="286">Rig busy</text>
+    </g>
+    <g text-anchor="middle">
+      <rect x="418" y="151" width="136" height="51" fill="#283c46"/>
+      <text x="348" y="184">Off</text>
+      <text x="486" y="184" fill="#fff" font-weight="600">On</text>
+      <text x="624" y="184">Off</text>
+      <text x="348" y="235">Off</text>
+      <text x="486" y="235">Off</text>
+      <text x="624" y="235">Off</text>
+      <text x="348" y="286">No</text>
+      <text x="486" y="286">Yes</text>
+      <text x="624" y="286">Yes</text>
+      <text x="364" y="343" font-weight="600">The pulse ended while the rig was still busy.</text>
+    </g>
+  </g>
+</svg>

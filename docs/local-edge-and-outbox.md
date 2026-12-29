@@ -4,7 +4,20 @@ The on-site service keeps a local tag register and an outbox of events awaiting 
 
 ## Tag register updates
 
-A site can miss a tag deletion during a network interruption. The next successful refresh deactivates any previously active tag missing from the complete register.
+A subscription can lapse while the site has no connection to AWS. The service checks the expiry stored with the local registration. Once that time passes, it denies access. An early suspension or a new renewal can take effect at the bay only after a successful refresh.
+
+The site downloads a complete register and writes it to SQLite in batches within one transaction. The update tracks the tag IDs it has seen. Once all batches have been written, the service deactivates previously active tags missing from the new set.
+
+| Condition | Local result |
+| :--- | :--- |
+| **Download fails** | The service keeps the existing register and the time of the last successful refresh. |
+| **A later batch fails** | SQLite rolls back the earlier writes in the same transaction. The service records no successful refresh. |
+| **A tag becomes inactive** | The existing row receives the new status. The next read can report that the tag is registered but has no active subscription. |
+| **A tag disappears** | The service deactivates its local record during the successful refresh. An old copy cannot keep granting access. |
+
+A registered tag qualifies locally if it is active and any recorded expiry lies in the future. The separate [wash approval](field-safety-and-commissioning.md#operating-modes) checks the vehicle at the bay and the controller.
+
+## Public snapshot model
 
 In the reference model, [TagSnapshotStore](../src/Rfid.ReferenceModel/TagSnapshotStore.cs) checks the full-snapshot flag and version, then builds a replacement dictionary. A duplicate tag stops the update before the current set changes. The [state tests](../tests/Rfid.ReferenceModel.Tests/StateControlTests.cs) cover omitted tags, older versions, partial updates and duplicate tags.
 
@@ -12,7 +25,7 @@ The [access engine](../src/Rfid.ReferenceModel/AccessDecisionEngine.cs) denies a
 
 ## SQLite storage test
 
-On 17 June 2026, the local API on the MC-Pi processed six synthetic reads against the on-site database. The test bypassed the reader and wash outputs.
+The [site storage test](evidence.md#site-observations) sent six synthetic reads to the local API on the MC-Pi. The test bypassed the reader and wash outputs.
 
 | Check | Recorded result |
 | :--- | :--- |
@@ -20,9 +33,15 @@ On 17 June 2026, the local API on the MC-Pi processed six synthetic reads agains
 | **SQLite records** | Six distinct event IDs. Each event had a matching outbox entry. |
 | **Delivery state** | All six entries remained pending. None had an upstream acknowledgement. |
 
+## Pending events and retries
+
+A tag refresh and a delivery receipt update different records. An event stays pending when the site downloads a new register or the receiver fails to respond. The local worker records a failed attempt against the message so it remains available for a retry.
+
+The application tests reopen the SQLite database in a second application instance and check that the event and pending message remain. A duplicate event ID cannot create a second outbox row. The delivery tests use a mock receiver. The on-site observations above end before any upstream acknowledgement.
+
 ## In-memory replay
 
-Run `dotnet run --project src/Rfid.ReferenceModel -- --replay` and find `local_outbox`. Each of the four messages uses its decision ID as the `aggregate_ref`. A separate message ID identifies retries.
+Run `dotnet run --project src/Rfid.ReferenceModel -- --replay` and find `local_outbox`. Each of the four messages uses its decision ID as the `aggregate_ref`. The outbox uses a separate message ID to recognise duplicate submissions and match acknowledgements.
 
 | Observation | What it means |
 | :--- | :--- |

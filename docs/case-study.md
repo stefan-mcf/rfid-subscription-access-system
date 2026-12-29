@@ -1,12 +1,12 @@
 # CODESYS wash command integration
 
-On 28 June 2026, an operator approved a wash for a vehicle identified by its RFID tag. The .NET service logged success. The PLC reported an aborted pulse, even though the selected output had switched on.
+A manual wash approval produced two conflicting results. The .NET service recorded success and the selected wash output switched on. An older RFID routine in the PLC reported an aborted pulse.
 
-The site service returned the same command ID the application had assigned. The PLC acknowledged the sequence number the site service had sent. The conflicting status came from an older RFID routine that could see the same pulse.
+The application command ID and PLC sequence number let the operator trace the approval across both systems. The site service returned the command ID that the dashboard was waiting for. The PLC acknowledged the sequence that the site service had sent. The discrepancy arose inside the controller.
 
 ## Manual approval
 
-The operator approves the vehicle shown on the dashboard. The API checks that its tag is still present and saves the output intent before it queues a command. If the tag has changed or the write fails, the API stops the request.
+The operator approves the vehicle shown on the dashboard. If another vehicle has taken its place, the tag in the request no longer matches the tag at the bay. The API rejects the approval.
 
 | Component | Responsibility |
 | :--- | :--- |
@@ -16,6 +16,21 @@ The operator approves the vehicle shown on the dashboard. The API checks that it
 | **CODESYS function block** | Validate the program, time the output and record the accepted or rejected sequence. The sequence distinguishes a new request from one held across several PLC scans. |
 | **Operator dashboard** | Associate the result in a later status report with the original approval using the command ID. |
 
+The API records an output intent before it queues a physical command. If either step fails, it releases the lockout only when the tag, event and intent still match. An older failed request cannot release the lock on a later one.
+
+If a heartbeat fails while returning a result, the worker puts the result back in its queue. A repeated wash command with a completed ID can use the cached response while that worker is running. The cache is in memory, so it gives no guarantee across a restart.
+
+## OPC UA request and readback
+
+The edge client reads the PLC state again after collecting the command. If the equipment is ready, it prepares the program and command details, then signals a new request. A request may remain visible across multiple PLC scans. The sequence lets the controller recognise which request it has already handled.
+
+| Observation | Response |
+| :--- | :--- |
+| **An OPC UA operation fails** | The client checks the result for each variable. A failed read or write ends the attempt with a controller communication error. |
+| **No acceptance before timeout** | The service cannot confirm acceptance. The operator can inspect the last controller state alongside the command result. |
+| **Acceptance without observed activity** | The worker waits for the pulse indicator or selected output. If it observes neither within the monitoring window, it records a failure. |
+| **Activity observed** | The command record includes the final controller state. The field comparison below also checks the neighbouring outputs and the busy signal independently. |
+
 ## Pulse ownership
 
 The older routine handled pulses for pending tag reads. When the wash function block started its own pulse, both routines used the same operator indicators. The older routine saw the busy signal and applied its abort rule to a pulse it had never requested.
@@ -24,7 +39,7 @@ The **Structured Text** change restricted that rule to an active, pending read f
 
 ## Manual test results
 
-The OPC UA recordings for two selected runs on 28 June show which outputs were active during each sample. A separate final readback captured the controller state after each pulse.
+The [field records](evidence.md#site-observations) include two selected manual runs with the same approval path. The OPC UA samples show which outputs were active. A separate final readback captured the controller state after each pulse.
 
 | Observation | Before the change | After the change |
 | :--- | :--- | :--- |
@@ -38,11 +53,11 @@ The OPC UA recordings for two selected runs on 28 June show which outputs were a
 
 ![In the repeat trial, the selected output went active while the rig was busy. At the final check the rig was still busy and all wash outputs were off.](../assets/controller-readback.svg)
 
-Both runs showed activity on the selected output. Only the earlier run recorded an **abort**. Sampling alone cannot establish the exact pulse width or confirm a completed mechanical cycle.
+The samples record signal states at individual points in time. They cannot establish the exact pulse width or confirm a completed mechanical cycle.
 
 ## Controller availability
 
-On 30 June, the site service was still sending status reports, but it could no longer read the required CODESYS variables over OPC UA. The application marked the wash output unavailable. The [operator checks](field-safety-and-commissioning.md) distinguish network connectivity, controller readiness and output activity.
+In a separate field observation, the site service continued sending status reports after it lost access to the required CODESYS variables over OPC UA. The application marked the wash output unavailable. The [operator checks](field-safety-and-commissioning.md) distinguish network connectivity, controller readiness and output activity.
 
 The [public replay](../README.md#run-the-synthetic-demo) simulates loss of the controller connection on its fourth read. It stops at output planning. The PLC project, site configuration and raw recordings remain private.
 

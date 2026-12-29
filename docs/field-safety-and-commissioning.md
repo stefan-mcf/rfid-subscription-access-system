@@ -15,7 +15,15 @@ The dashboard shows the current tag, the access decision and the PLC state separ
 
 ## Operating modes
 
-**Off** prevents wash requests. **Manual** requires the operator to approve the vehicle shown. **Automatic** uses a qualifying read to initiate the request when the site permits that mode. The [field comparison](case-study.md#manual-test-results) covers manual approval only.
+| Mode | Behaviour |
+| :--- | :--- |
+| **Off** | The operator can inspect the tag and controller state. A manual approval request is rejected. |
+| **Manual** | The operator approves the displayed vehicle. The API rechecks the current tag and subscription, resolves the wash program and checks that the site supports it. |
+| **Automatic** | When enabled, the application evaluates the current vehicle on a site heartbeat. Refreshing the operator dashboard cannot queue a wash. An ineligible tag produces a blocked event. |
+
+The same tag can remain within range throughout a wash. For physical requests the manual lockout applies to a particular device, reader and bay. Automatic mode can use a timed lockout or require a different tag before the same one can trigger another wash. Brief radio silence alone cannot establish that the vehicle has left.
+
+The [field comparison](case-study.md#manual-test-results) covers manual approval. The [application tests](verification-matrix.md#application-test-coverage) check all three operating modes with simulated equipment.
 
 With equipment outputs disabled, the application can record an intent without queuing a physical command. The [reference model](../src/Rfid.ReferenceModel/OutputIntentPlanner.cs) runs this dry-run path. Its [live-mode tests](../tests/Rfid.ReferenceModel.Tests/OutputIntentPlannerTests.cs) check the software decision without connecting to equipment.
 
